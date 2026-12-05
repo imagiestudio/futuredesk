@@ -41,6 +41,8 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 .vf label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mut)}
 .vf input{width:110px;text-transform:none}.vf select{background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:7px 8px;font:inherit}
 .vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.vbar .tag{color:var(--acc);font-size:12px;margin-left:auto}
+.tabsw{display:flex;gap:4px;margin-left:8px}.tabsw button{background:transparent;border:1px solid var(--line);color:var(--mut);padding:6px 12px}.tabsw button[aria-selected="true"]{color:var(--acc);border-color:var(--acc)}
+#tabKalk iframe{width:100%;height:calc(100vh - 62px);border:0;display:block}
 .trial{display:inline-block;background:#3a2f0b;color:var(--acc);font-size:10px;padding:2px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
 #vOut{margin-top:10px}
 </style>
@@ -48,6 +50,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 <body>
 <header>
   <div class="brand">Futures <b>Desk</b><span class="trial">v2 TRIAL</span></div>
+  <div class="tabsw" role="tablist"><button id="tbDesk" role="tab" aria-selected="true">Desk</button><button id="tbKalk" role="tab" aria-selected="false">Kalkulator</button></div>
   <input id="sym" value="BTCUSDT" spellcheck="false">
   <button class="pri" id="go">Muat</button>
   <span id="chips"></span>
@@ -55,7 +58,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
   <div class="sp"></div>
   <div class="clock" id="clock"></div>
 </header>
-<main>
+<main id="tabDesk">
   <div class="err" id="err"></div>
 
   <h2>Ringkasan</h2>
@@ -77,6 +80,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
   <div class="vbar">
     <button class="pri" id="vCopy">Copy verdict</button>
     <button id="vCopyK">Copy KALK</button>
+    <button id="vToKalk">Buka di Kalkulator →</button>
     <button id="vLog">Catat ke log</button>
     <button id="vExp">Unduh log CSV</button>
     <span id="vLogN" style="color:var(--mut);font-size:12px"></span>
@@ -103,6 +107,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
   <h2>Konteks BTC · 4H</h2>
   <div class="pn"><div class="hd"><b>BTCUSDT</b><span>MA 7/25/99</span></div><div class="btc" id="cBtc"></div></div>
 </main>
+<section id="tabKalk" hidden><iframe id="kalkFrame" title="Kalkulator Simulasi Futures" src="kalkulator.html"></iframe></section>
 
 <script>
 // INDICATORS-START
@@ -540,6 +545,8 @@ function initVerdictUI(){
   document.getElementById('vLog').onclick=logVerdict;
   document.getElementById('vExp').onclick=exportLog;
   document.getElementById('vNewsBtn').onclick=()=>cekBerita(true);
+  document.getElementById('vToKalk').onclick=toKalk;
+  document.getElementById('tbDesk').onclick=()=>showTab('desk');document.getElementById('tbKalk').onclick=()=>showTab('kalk');
   document.getElementById('vHMPaste').addEventListener('input',applyHeatmapPaste);
   let a=[];try{a=JSON.parse(localStorage.getItem('fd_log')||'[]');}catch(e){}
   document.getElementById('vLogN').textContent=a.length+' tercatat';
@@ -588,6 +595,20 @@ function applyHeatmapPaste(){
   el.style.borderColor=('hU' in p||'hD' in p)?(p.warn?'var(--acc)':'var(--up)'):'var(--dn)';
   renderVerdict();
 }
+
+// ---------- TAB KALKULATOR ----------
+function showTab(t){
+  const k=t==='kalk';document.getElementById('tabDesk').hidden=k;document.getElementById('tabKalk').hidden=!k;
+  document.getElementById('tbDesk').setAttribute('aria-selected',!k);document.getElementById('tbKalk').setAttribute('aria-selected',k);
+}
+function toKalk(){
+  const V=LASTV;if(!V||!V.kalk){alert0('Belum ada baris KALK (label SKIP atau saldo kosong).');return;}
+  const half=V.half||V.label==='SIAP'||V.label==='TUNGGU';
+  showTab('kalk');const fr=document.getElementById('kalkFrame');
+  const go=()=>{try{fr.contentWindow.fillKalk(V.kalk,half);}catch(e){}};
+  if(fr.contentWindow&&fr.contentWindow.fillKalk)go();else fr.addEventListener('load',go,{once:true});
+}
+function alert0(m){const el=document.getElementById('vTag');if(el){el.textContent=m;el.style.color='var(--dn)';setTimeout(()=>{el.style.color='';renderVerdict();},2500);}}
 // ===================== END ENGINE =====================
 
 // ---------- UI ----------

@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulator Simulasi Futures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: kiri fixed (verdict + posisi) · kanan scroll (isi ke Binance yang bisa diedit, simulasi, bandingkan leverage) */
+  --bg:#f3f4f6; --panel:#ffffff; --ink:#15181d; --muted:#5d6470; --line:#dfe2e7;
+  --accent:#2b6cb0; --long:#0f8a5f; --short:#d03b4b; --warn:#b7791f;
+  --long-bg:#e3f4ec; --short-bg:#fbe8ea; --warn-bg:#fdf3e1;
+  --display:"IBM Plex Sans",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101318; --panel:#181c23; --ink:#e8eaee; --muted:#9aa2ae; --line:#2a3039;
+  --accent:#6aa7e8; --long:#34c08a; --short:#f06a78; --warn:#e3a94a;
+  --long-bg:#12382a; --short-bg:#3d1a20; --warn-bg:#3a2d14; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#101318; --panel:#181c23; --ink:#e8eaee; --muted:#9aa2ae; --line:#2a3039;
+  --accent:#6aa7e8; --long:#34c08a; --short:#f06a78; --warn:#e3a94a;
+  --long-bg:#12382a; --short-bg:#3d1a20; --warn-bg:#3a2d14; color-scheme:dark;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--display);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+h1{font-size:21px;margin:2px 0 0;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px;min-height:0}
+/* desktop: tinggi fix 1 layar, panel kiri diam, cuma panel kanan yang scroll */
+@media (min-width:821px){
+  html,body{height:100%;overflow:hidden}
+  .wrap{height:100vh}
+  .grid{height:100%;align-items:stretch}
+  .colL{overflow:auto;scrollbar-width:none}
+  .colL::-webkit-scrollbar{display:none}
+  .colR{overflow-y:auto;padding-right:6px;padding-bottom:24px;overscroll-behavior:contain}
+}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;font-weight:600}
+.stack{display:flex;flex-direction:column;gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--muted);padding:8px 6px;font:500 14px var(--display);cursor:pointer}
+.seg button[aria-pressed="true"].long{background:var(--long);color:#fff}
+.seg button[aria-pressed="true"].short{background:var(--short);color:#fff}
+.seg button[aria-pressed="true"].neutral{background:var(--accent);color:#fff}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label,.lbl{font-size:13px;color:var(--muted)}
+.hint{font-size:12px;color:var(--muted)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input[type=number],textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:500 15px var(--mono)}
+textarea{font-size:13px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.levrow{display:flex;justify-content:space-between;align-items:baseline}
+.levrow b{font:600 18px var(--mono)}
+.btnrow{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+.btn{padding:8px 12px;border-radius:7px;font:600 14px var(--display);cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin:-4px 0 14px;gap:4px}
+.tabs button{border:0;background:transparent;color:var(--muted);padding:10px 12px;font:500 14px var(--display);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tabs small{display:block;font-size:11px;font-weight:400}
+/* daftar isi ke Binance: harga bisa diedit langsung + copy */
+.copylist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:12px}
+.crow{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--line)}
+.crow:last-child{border-bottom:0}
+.crow .k{font-size:13px;color:var(--muted)}
+.crow .v{font:600 18px var(--mono);font-variant-numeric:tabular-nums;padding:4px 9px}
+.crow.main{background:var(--bg)} .crow.main .v{font-size:22px;color:var(--accent)}
+.cin{width:140px;text-align:right;font:600 18px var(--mono)!important;background:transparent!important;border:1px dashed var(--line)!important;padding:4px 8px!important;-moz-appearance:textfield;appearance:textfield}
+.cin::-webkit-outer-spin-button,.cin::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.cin:hover{border-style:solid!important}
+.cin:focus{background:var(--bg)!important;border:1px solid var(--accent)!important}
+.cin.pos{color:var(--long)} .cin.neg{color:var(--short)}
+.copy{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:6px;padding:5px 9px;font:500 12px var(--display);cursor:pointer;min-width:72px}
+.copy.done{color:var(--long);border-color:var(--long)}
+.srow{grid-template-columns:minmax(60px,1fr) auto auto auto}
+.crow .k small{display:block;font-size:11px}
+.scell{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.cap{font-size:11px;color:var(--muted)}
+.lnk{border:0;background:none;color:var(--accent);font:500 11px var(--display);cursor:pointer;padding:0 0 0 6px}
+@media (max-width:560px){.srow{grid-template-columns:1fr 1fr auto}.srow .k{grid-column:1/-1}}
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .v{font:600 20px var(--mono);font-variant-numeric:tabular-nums;margin-top:2px}
+.tile .n{font-size:12px;color:var(--muted)}
+.tile.recd{border-color:var(--long)}
+.rec{margin-left:8px;font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:var(--long-bg);color:var(--long)}
+.pos{color:var(--long)} .neg{color:var(--short)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{font-size:13px;padding:5px 10px;border-radius:999px}
+.chip.ok{background:var(--long-bg);color:var(--long)}
+.chip.bad{background:var(--short-bg);color:var(--short)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);font-size:14px}
+th{font-size:12px;color:var(--muted);font-weight:500}
+td:first-child,th:first-child{text-align:left}
+td{font-family:var(--mono)}
+tr.cur td{background:var(--bg);font-weight:600}
+.tablewrap{overflow-x:auto}
+/* tangga harga: label pakai latar panel supaya garis tidak menimpa teks */
+.ladder{position:relative;height:260px;border-left:1px solid var(--line);margin:16px 0 8px 96px}
+.lv{position:absolute;left:0;right:0;height:0;z-index:1}
+.lab{position:absolute;z-index:2;font-size:12px;line-height:16px;white-space:nowrap;background:var(--panel);padding:0 6px}
+.lab.p{left:-96px;width:90px;text-align:right;font-family:var(--mono);padding-right:8px}
+.lab.t{right:0}
+.simout{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin-top:8px}
+.simout .big{font:600 24px var(--mono)}
+.note{font-size:12px;color:var(--muted);margin-top:10px;max-width:70ch}
+.reco{border:1px solid var(--accent);border-radius:8px;padding:10px 12px;margin-top:12px}
+.recohead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.recoout{font:500 14px var(--mono);margin-top:6px;display:grid;gap:4px}
+.qk{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pbtn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:6px 10px;font:500 13px var(--display);cursor:pointer}
+.pbtn:hover{border-color:var(--accent)}
+#moonRow td{background:var(--bg)}
+.pbtn.recd{border-color:var(--long);color:var(--long)}
+.ladt td,.ladt th{padding:8px 6px;white-space:nowrap}
+.cpi{min-width:0;padding:3px 8px;font-size:11px}
+.cell{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.tag{font-size:11px;padding:1px 6px;border-radius:4px;background:var(--warn-bg);color:var(--warn);font-family:var(--display);white-space:nowrap}
+details.rin{margin-top:10px}
+details.rin summary{cursor:pointer;font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="grid">
+    <div class="col colL">
+      <h1>Kalkulator Simulasi Futures</h1>
+
+      <div class="card stack">
+        <h2>Tempel verdict dari skill</h2>
+        <textarea id="paste" rows="3" placeholder="Paste verdict entry-decider, atau cukup baris 🧮 KALK-nya"></textarea>
+        <label class="lbl"><input id="useAgr" type="checkbox"> Pakai opsi ⚡ AGRESIF (limit + size ½)</label>
+        <div class="btnrow">
+          <button id="btnFill" class="btn primary">Isi otomatis</button>
+          <button id="btnReset" class="btn">Reset</button>
+        </div>
+        <span id="fillMsg" class="hint"></span>
+      </div>
+
+      <div class="card stack">
+        <h2>Posisi</h2>
+        <div class="seg" role="group" aria-label="Arah posisi">
+          <button id="btnLong" class="long" aria-pressed="false">Buy/Long</button>
+          <button id="btnShort" class="short" aria-pressed="true">Sell/Short</button>
+        </div>
+        <div class="field">
+          <span class="lbl">Mode margin</span>
+          <div class="seg" role="group" aria-label="Mode margin">
+            <button id="btnIso" class="neutral" aria-pressed="true">Isolated</button>
+            <button id="btnCross" class="neutral" aria-pressed="false">Cross</button>
+          </div>
+          <span class="hint" id="marginHint">Yang dipertaruhkan cuma modal masuk posisi ini.</span>
+        </div>
+        <div class="field">
+          <div class="levrow"><label for="lev">Leverage</label><b id="levOut">10x</b></div>
+          <input id="lev" type="range" min="1" max="75" step="1" value="10">
+        </div>
+        <div class="field"><label for="saldo">Saldo futures ($)</label><input id="saldo" type="number" value="100" min="0" step="1"></div>
+      </div>
+    </div>
+
+    <div class="col colR">
+      <div class="card">
+        <h2>Isi ke Binance</h2>
+        <div class="row2">
+          <div class="field"><label for="risk">Rugi maks kalau SL kena (% saldo)</label><input id="risk" type="number" value="5" min="0" step="0.5"></div>
+          <div class="field" style="justify-content:end"><label class="lbl"><input id="half" type="checkbox"> Size ½ (agresif / scalp)</label></div>
+        </div>
+
+        <div class="copylist">
+          <div class="crow"><label class="k" for="entry">Price (entry, tab Limit)</label><input class="cin" id="entry" type="number" value="3.52" step="0.001" inputmode="decimal"><button class="copy" data-src="entry">Copy</button></div>
+          <div class="crow main srow"><span class="k">Size<small>modal × leverage</small></span><div class="scell"><span class="cap">Modal masuk ($)<button class="lnk" id="modalAuto" hidden>↺ auto</button></span><input class="cin" id="modal" type="number" min="0" step="0.01" inputmode="decimal" aria-label="Modal masuk dalam dolar"></div><div class="scell"><span class="cap">Size (USDT)</span><span class="v" id="cSize">–</span></div><button class="copy" data-src="cSize">Copy</button></div>
+          <div class="crow"><label class="k" for="tp1">Take Profit A<small id="kTpA">pilih salah satu</small></label><input class="cin pos" id="tp1" type="number" value="3.35" step="0.001" inputmode="decimal"><button class="copy" data-src="tp1">Copy</button></div>
+          <div class="crow"><label class="k" for="tp2">Take Profit B<small id="kTpB">pilih salah satu</small></label><input class="cin pos" id="tp2" type="number" value="3.10" step="0.001" inputmode="decimal"><button class="copy" data-src="tp2">Copy</button></div>
+          <div class="crow"><label class="k" for="sl">Stop Loss</label><input class="cin neg" id="sl" type="number" value="3.61" step="0.001" inputmode="decimal"><button class="copy" data-src="sl">Copy</button></div>
+        </div>
+        <p class="hint" style="margin:6px 0 0">Kotak bergaris putus-putus bisa diedit langsung. Ubah Modal masuk untuk hitung manual, semua hasil ikut menyesuaikan. TP A dan TP B adalah dua pilihan target (pilih salah satu), bukan tangga. Tangga TP ada di bawah. Badge ✓ disarankan muncul kalau baris KALK dari verdict memuat token saran A/B.</p>
+
+        <div class="hero">
+          <div class="tile"><div class="k">Modal masuk (Cost)</div><div class="v" id="oCost">–</div><div class="n" id="oCostN">–</div></div>
+          <div class="tile"><div class="k">Rugi kalau SL kena</div><div class="v neg" id="oLoss">–</div><div class="n" id="oLossN">–</div></div>
+          <div class="tile" id="tileA"><div class="k">Untung kalau TP A<span class="rec" id="recA" hidden>✓ disarankan</span></div><div class="v pos" id="oTp1">–</div><div class="n" id="oTp1N">–</div></div>
+          <div class="tile" id="tileB"><div class="k">Untung kalau TP B<span class="rec" id="recB" hidden>✓ disarankan</span></div><div class="v pos" id="oTp2">–</div><div class="n" id="oTp2N">–</div></div>
+        </div>
+        <div class="chips" id="chips"></div>
+        <p class="hint" id="liqLine" style="margin:8px 0 0"></p>
+        <p class="note">Fee perkiraan 0,05% buka + 0,05% tutup sudah ikut dihitung. Likuidasi dihitung kasar (maintenance margin 0,5%); cek lagi Liq Price di form Binance sebelum klik.</p>
+      </div>
+
+      <div class="card">
+        <h2>Tangga TP</h2>
+        <div class="row2">
+          <div class="field"><label for="ladStep">Jarak antar TP (% dari entry)</label><input id="ladStep" type="number" value="2.5" step="0.5" min="0.1"><span class="hint">Cadangan kalau verdict tidak memberi level tangga.</span></div>
+          <div class="field"><label for="moon">🌙 Moonbag (% posisi tanpa TP)</label><input id="moon" type="number" value="0" min="0" max="90" step="5"></div>
+        </div>
+        <div class="field" style="margin-top:10px"><span class="lbl">Preset alokasi</span>
+          <div class="qk"><button class="pbtn" data-pre="std" data-lbl="30/25/20/15/10">30/25/20/15/10</button><button class="pbtn" data-pre="front" data-lbl="50/20/15/10/5">50/20/15/10/5</button><button class="pbtn" data-pre="moon" data-lbl="🌙 Moonbag 20%">🌙 Moonbag 20%</button></div></div>
+        <label class="lbl" style="display:block;margin-top:8px"><input id="ladAuto" type="checkbox" checked> Harga TP otomatis (dari TP A + jarak)</label>
+        <div class="tablewrap" style="margin-top:10px">
+          <table class="ladt">
+            <thead><tr><th>TP</th><th>Harga</th><th>Jual</th><th>Kena, lalu SL ke</th><th>Total kalau balik</th></tr></thead>
+            <tbody id="ladBody"></tbody>
+          </table>
+        </div>
+        <button class="btn" id="ladAll" style="margin-top:10px">Copy semua</button>
+        <p class="hint" id="ladWarn" style="margin:6px 0 0"></p>
+        <p class="hint" id="moonInfo" style="margin:6px 0 0"></p>
+        <details class="rin"><summary>Rincian (gerak %, untung per bagian, total terkumpul)</summary>
+          <div class="tablewrap"><table><thead><tr><th>TP</th><th>Gerak</th><th>Untung bagian</th><th>Total terkumpul</th></tr></thead><tbody id="ladDet"></tbody></table></div>
+        </details>
+        <p class="note">"Total kalau balik" = total untung kalau TP itu kena, lalu harga balik dan kena SL baru. Baris terakhir = semua TP kena. Harga dan Tutup % bisa diedit. Koin = jumlah yang diketik per anak tangga di ikon ✎ → tab TP/SL. Fee sudah dipotong.</p>
+      </div>
+
+      <div class="card">
+        <h2>Simulasi untung rugi</h2>
+        <input id="sim" type="range" min="0" max="1" step="0.0001" value="0.5" aria-label="Geser harga simulasi">
+        <div class="simout">
+          <div><div class="hint">Kalau harga ke</div><div class="big" id="sPrice">–</div></div>
+          <div><div class="hint">Untung/rugi (% modal)</div><div class="big" id="sRoi">–</div></div>
+          <div><div class="hint">Dalam dolar</div><div class="big" id="sPnl">–</div></div>
+          <div id="sState" class="chip warn">–</div>
+        </div>
+        <p class="hint" id="sLadder" style="margin:10px 0 0;font-size:14px"></p>
+        <div class="ladder" id="ladder" aria-label="Tangga harga"></div>
+      </div>
+
+      <div class="card">
+        <h2>Bandingkan leverage</h2>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Leverage</th><th>Size</th><th>Harga gerak 1%</th><th>Rugi kalau SL</th><th>Likuidasi di</th></tr></thead>
+            <tbody id="cmp"></tbody>
+          </table>
+        </div>
+        <p class="note" id="cmpNote">Modal masuk sama, cuma leverage yang beda. Baris tebal = pilihanmu.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const FEE=0.0005, MMR=0.005;
+let dir='short', modalManual=false, tpRec=null, margin='iso', simPrice=null, simLo=0, simHi=1;
+const usd=v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=(v,d=2)=>v.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pr=v=>{const d=v<1?5:v<10?3:v<1000?2:1;return v.toFixed(d);};
+const pct=v=>num(v*100,2)+'%';
+const spct=v=>(v>0?'+':v<0?'-':'')+num(Math.abs(v)*100,1)+'%';
+const press=(on,off)=>{on.setAttribute('aria-pressed','true');off.setAttribute('aria-pressed','false');};
+
+$('btnLong').onclick=()=>{dir='long';press($('btnLong'),$('btnShort'));calc();};
+$('btnShort').onclick=()=>{dir='short';press($('btnShort'),$('btnLong'));calc();};
+$('btnIso').onclick=()=>{margin='iso';press($('btnIso'),$('btnCross'));$('marginHint').textContent='Yang dipertaruhkan cuma modal masuk posisi ini.';calc();};
+$('btnCross').onclick=()=>{margin='cross';press($('btnCross'),$('btnIso'));$('marginHint').textContent='Seluruh saldo futures jadi jaminan. Selama SL terpasang, rugi tetap dibatasi SL.';calc();};
+$('modal').addEventListener('input',()=>{modalManual=true;calc();});
+$('modalAuto').onclick=()=>{modalManual=false;calc();};
+['risk','half'].forEach(id=>$(id).addEventListener('input',()=>{modalManual=false;}));
+['saldo','risk','lev','entry','sl','tp1','tp2','half'].forEach(id=>$(id).addEventListener('input',calc));
+$('sim').addEventListener('input',()=>{simPrice=simLo+(simHi-simLo)*(+$('sim').value);calc();});
+
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{
+  const el=$(b.dataset.src); const txt=el.tagName==='INPUT'?el.value:el.dataset.raw; if(!txt) return;
+  let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true;}catch(e){
+    try{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove();}catch(e2){}
+  }
+  b.textContent=ok?'Tersalin':'Pilih manual'; b.classList.toggle('done',ok);
+  setTimeout(()=>{b.textContent='Copy';b.classList.remove('done');},1400);
+}));
+
+function pnlAt(p,entry,size){return (dir==='long'?1:-1)*(p-entry)/entry*size;}
+function liqPrice(entry,lev,size,saldo){
+  if(margin==='cross'){const buf=size>0?Math.max(saldo/size-MMR,0):0;return dir==='long'?entry*(1-buf):entry*(1+buf);}
+  return dir==='long'?entry*(1-1/lev+MMR):entry*(1+1/lev-MMR);
+}
+function blank(){
+  const s=$('cSize'); s.textContent='–'; s.dataset.raw=''; if(!modalManual)$('modal').value=''; $('kTpA').textContent=$('kTpB').textContent='pilih salah satu'; ['A','B'].forEach(x=>{$('rec'+x).hidden=true;$('tile'+x).classList.remove('recd');});
+  ['oCost','oLoss','oTp1','oTp2','sPrice','sPnl','sRoi'].forEach(id=>$(id).textContent='–');
+  ['oCostN','oLossN','oTp1N','oTp2N','liqLine'].forEach(id=>$(id).textContent='');
+  $('sState').textContent='–';$('sState').className='chip warn';$('ladder').innerHTML='';$('cmp').innerHTML='';
+}
+
+function calc(){
+  const saldo=+$('saldo').value||0, lev=+$('lev').value, entry=+$('entry').value, sl=+$('sl').value;
+  const tp1=+$('tp1').value, tp2=+$('tp2').value, half=$('half').checked;
+  $('levOut').textContent=lev+'x';
+  if(!(entry>0&&sl>0)){blank();$('chips').innerHTML='<span class="chip warn">Isi Entry dan Stop Loss, atau tempel verdict</span>';return;}
+  const slDist=Math.abs(sl-entry)/entry;
+  const slWrong=dir==='long'?sl>=entry:sl<=entry;
+  let size,cost;
+  if(!modalManual){let r=saldo*(+$('risk').value||0)/100;if(half)r/=2;size=slDist>0?r/(slDist+2*FEE):0;cost=size/lev;$('modal').value=cost>0?cost.toFixed(2):'';}
+  else{cost=+$('modal').value||0;size=cost*lev;}
+  $('modalAuto').hidden=!modalManual;
+  const fee=size*FEE*2, loss=-(size*slDist+fee);
+  const g=tp=>tp>0?pnlAt(tp,entry,size)-fee:null; const p1=g(tp1), p2=g(tp2);
+  const liq=liqPrice(entry,lev,size,saldo), liqDist=Math.abs(liq-entry)/entry;
+  const liqLoss=margin==='cross'?saldo:cost;
+
+  const cs=$('cSize'); cs.textContent=num(size,0); cs.dataset.raw=Math.round(size).toString();
+  const sg=v=>(v>0?'+':'')+usd(v);
+  $('oCost').textContent=usd(cost); $('oCostN').textContent=(saldo>0?pct(cost/saldo)+' saldo · ':'')+lev+'x';
+  $('oLoss').textContent=sg(loss); $('oLossN').textContent=(cost>0?spct(loss/cost)+' modal':'')+(saldo>0?' · '+pct(-loss/saldo)+' saldo':'')+' · harga melawan '+pct(slDist);
+  const rr=tp=>num(Math.abs(tp-entry)/Math.abs(sl-entry),1)+'R';
+  $('oTp1').textContent=p1==null?'–':sg(p1); $('oTp1N').textContent=p1==null?'':(cost>0?spct(p1/cost)+' modal · ':'')+rr(tp1);
+  $('oTp2').textContent=p2==null?'–':sg(p2); $('oTp2N').textContent=p2==null?'':(cost>0?spct(p2/cost)+' modal · ':'')+rr(tp2);
+  $('kTpA').textContent=p1==null||!(cost>0)?'pilih salah satu':'pilihan · '+spct(p1/cost)+' modal'+(tpRec==='A'?' · ✓ disarankan':'');
+  $('kTpB').textContent=p2==null||!(cost>0)?'pilih salah satu':'pilihan · '+spct(p2/cost)+' modal'+(tpRec==='B'?' · ✓ disarankan':'');
+  ['A','B'].forEach(x=>{const on=tpRec===x;$('rec'+x).hidden=!on;$('tile'+x).classList.toggle('recd',on);});
+  $('liqLine').textContent='Likuidasi ≈ '+pr(liq)+' ('+pct(liqDist)+' dari entry) · '+(margin==='cross'?'Cross':'Isolated')+' · kalau kena hilang '+usd(-liqLoss);
+
+  const chips=[];
+  if(slWrong) chips.push(['bad',dir==='long'?'SL harus di bawah entry untuk Buy/Long':'SL harus di atas entry untuk Sell/Short']);
+  const tpWrong=tp=>tp>0&&(dir==='long'?tp<=entry:tp>=entry);
+  if(tpWrong(tp1)||tpWrong(tp2)) chips.push(['bad',dir==='long'?'TP harus di atas entry untuk Buy/Long':'TP harus di bawah entry untuk Sell/Short']);
+  const liqFirst=dir==='long'?liq>=sl:liq<=sl;
+  if(!slWrong) chips.push(liqFirst?['bad','Likuidasi kena duluan sebelum SL. Turunkan leverage'+(margin==='cross'?' atau size':'')]:['ok','Likuidasi lebih jauh dari SL']);
+  const maxLev=slDist>0?Math.floor(0.8/slDist):0;
+  if(maxLev>0&&margin==='iso') chips.push([lev>maxLev?'warn':'ok','Leverage maks aman ±'+maxLev+'x']);
+  if(saldo>0){const r=-loss/saldo;chips.push(r>0.0505?['bad','Rugi kalau SL '+pct(r)+' saldo, di atas batas 5%']:r>0.03?['warn','Rugi kalau SL '+pct(r)+' saldo']:['ok','Rugi kalau SL '+pct(r)+' saldo']);}
+  if(saldo>0&&cost>saldo) chips.push(['bad','Modal masuk lebih besar dari saldo']);
+  if(margin==='cross'&&(slWrong||liqFirst)) chips.push(['bad','Cross: SL tidak melindungi, satu posisi bisa menghabiskan saldo']);
+  if(p1!=null&&!slWrong&&Math.abs(tp1-entry)<Math.abs(sl-entry)) chips.push(['warn','TP A di bawah 1R: untung lebih kecil dari risiko']);
+  $('chips').innerHTML=chips.map(c=>'<span class="chip '+c[0]+'">'+c[1]+'</span>').join('');
+
+  // skala tangga: likuidasi yang terlalu jauh tidak ikut skala, ditaruh di tepi
+  const core=[entry,sl].concat([tp1,tp2].filter(x=>x>0));
+  let lo=Math.min(...core),hi=Math.max(...core);const span=(hi-lo)||entry*0.02;
+  const liqIn=liq>=lo-span*0.6&&liq<=hi+span*0.6;
+  if(liqIn){lo=Math.min(lo,liq);hi=Math.max(hi,liq);}
+  const pad=(hi-lo)*0.08||entry*0.02;lo-=pad;hi+=pad;simLo=lo;simHi=hi;
+  if(simPrice==null||simPrice<lo||simPrice>hi) simPrice=entry;
+  $('sim').value=(simPrice-lo)/(hi-lo);
+  const sp=simPrice, sP=pnlAt(sp,entry,size)-fee;
+  $('sPrice').textContent=pr(sp);
+  $('sPnl').textContent=usd(sP);$('sPnl').className='big '+(sP>=0?'pos':'neg');
+  $('sRoi').textContent=cost>0?spct(sP/cost):'–';$('sRoi').className='big '+(sP>=0?'pos':'neg');
+  const hitLiq=dir==='long'?sp<=liq:sp>=liq, hitSl=dir==='long'?sp<=sl:sp>=sl;
+  const hitTp=[tp1,tp2].some(t=>t>0&&(dir==='long'?sp>=t:sp<=t));
+  const st=$('sState');
+  if(hitLiq&&liqFirst){st.className='chip bad';st.textContent='Likuidasi: hilang '+usd(liqLoss);}
+  else if(hitSl&&!slWrong){st.className='chip bad';st.textContent='SL kena: rugi '+usd(loss);}
+  else if(hitTp){st.className='chip ok';st.textContent='TP kena: ambil untung';}
+  else if(Math.abs(sp-entry)<1e-9){st.className='chip warn';st.textContent='Di harga entry';}
+  else{st.className='chip warn';st.textContent='Posisi masih jalan';}
+
+  const H=260, y=v=>H-(v-lo)/(hi-lo)*H;
+  const C={sl:['var(--short)','2px solid'],tp:['var(--long)','2px solid'],en:['var(--accent)','2px solid'],liq:['var(--warn)','2px dotted'],now:['var(--ink)','2px solid']};
+  const lv=[[sl,'sl','SL'],[entry,'en','Entry'],[sp,'now','Simulasi']];
+  if(tp1>0)lv.push([tp1,'tp','TP1']); if(tp2>0)lv.push([tp2,'tp','TP2']);
+  if(liqIn) lv.push([liq,'liq','Likuidasi']);
+  else lv.push([liq,'liq',(liq>hi?'↑ ':'↓ ')+'Likuidasi (di luar skala)']);
+  const items=lv.map(l=>{const yy=Math.max(0,Math.min(H,y(l[0])));return{v:l[0],c:l[1],t:l[2],y:yy};}).sort((a,b)=>a.y-b.y);
+  // jarak label minimal 18px, maju lalu mundur supaya tidak keluar bawah
+  let last=-99; items.forEach(it=>{it.ly=Math.max(it.y-8,last+18); last=it.ly;});
+  for(let i=items.length-1;i>=0;i--){const lim=i===items.length-1?H-8:items[i+1].ly-18;items[i].ly=Math.min(items[i].ly,lim);}
+  $('ladder').innerHTML=items.map(it=>{const [col,bd]=C[it.c];const w=it.c==='now'?'font-weight:600;':'';
+    return '<div class="lv" style="top:'+it.y+'px;border-top:'+bd+' '+col+'"></div>'+
+      '<span class="lab p" style="top:'+it.ly+'px;color:'+col+';'+w+'">'+pr(it.v)+'</span>'+
+      '<span class="lab t" style="top:'+it.ly+'px;color:'+col+';'+w+'">'+it.t+'</span>';}).join('');
+
+  const levs=[5,10,20,50];if(!levs.includes(lev))levs.push(lev);levs.sort((a,b)=>a-b);
+  $('cmp').innerHTML=levs.map(L=>{
+    const sz=cost*L, lq=liqPrice(entry,L,sz,saldo), first=dir==='long'?lq>=sl:lq<=sl;
+    return '<tr class="'+(L===lev?'cur':'')+'"><td>'+L+'x</td><td>'+num(sz,0)+'</td><td>±'+usd(sz*0.01)+'</td><td class="neg">'+(first?'Likuidasi dulu':usd(-(sz*slDist+sz*FEE*2)))+'</td><td>'+pr(lq)+' ('+pct(Math.abs(lq-entry)/entry)+')</td></tr>';
+  }).join('');
+  $('cmpNote').textContent='Modal masuk '+usd(cost)+' tetap, cuma leverage yang beda. Baris tebal = pilihanmu.';
+  tpLadder(entry,sl,size,cost,tp1);
+}
+
+const LAD_DEF=[30,25,20,15,10];
+const PRESETS={std:{a:[30,25,20,15,10],m:0},front:{a:[50,20,15,10,5],m:0},moon:{a:[30,20,15,10,5],m:20}};
+let allocRec=null;
+function markPre(){document.querySelectorAll('[data-pre]').forEach(x=>{const p=PRESETS[x.dataset.pre];const on=!!allocRec&&p.m===0&&p.a.join('/')===allocRec;x.classList.toggle('recd',on);x.textContent=x.dataset.lbl+(on?' ✓ disarankan':'');});}
+function rescale(){
+  const M=Math.min(Math.max(+$('moon').value||0,0),95),tgt=100-M;
+  const A=LAD_DEF.map((d,i)=>+$('la'+i).value||0),s=A.reduce((a,b)=>a+b,0); if(!(s>0)) return;
+  const r=A.map(a=>Math.round(a/s*tgt)); r[0]+=tgt-r.reduce((a,b)=>a+b,0);
+  r.forEach((v,i)=>$('la'+i).value=v);
+}
+function tpLadder(entry,sl,size,cost,tp1){
+  if(!$('ladBody').children.length) return;
+  const sgn=dir==='long'?1:-1, coins=size/entry;
+  const base=tp1>0?tp1:entry*(1+sgn*Math.abs(sl-entry)/entry);
+  const auto=$('ladAuto').checked, M=Math.min(Math.max(+$('moon').value||0,0),95);
+  const A=LAD_DEF.map((d,i)=>+$('la'+i).value||0);
+  const step=(+$('ladStep').value||2.5)/100;
+  const P=A.map((a,i)=>{if(auto)$('lp'+i).value=+(base+sgn*entry*step*i).toFixed(entry<1?6:entry<10?4:2);return +$('lp'+i).value||0;});
+  const sumA=A.reduce((a,b)=>a+b,0);
+  let cum=0,bad=false,done=0; const parts=[],cums=[],det=[],lines=[];
+  const sg=v=>(v>0?'+':'')+usd(v);
+  P.forEach((p,i)=>{
+    const ci=coins*A[i]/100, g=sgn*(p-entry);
+    if(p>0&&g<=0) bad=true;
+    const part=p>0?ci*g-size*A[i]/100*FEE*2:0; cum+=part; parts.push(part); cums.push(cum);
+    $('lk'+i).textContent=num(ci,0); $('lck'+i).dataset.raw=Math.round(ci).toString();
+    const mvi=p>0?Math.abs(p-entry)/entry:0, tg=$('lj'+i); tg.hidden=!(mvi>0.25); tg.textContent='jauh '+num(mvi*100,0)+'%';
+    done+=A[i]/100; let rem=Math.max(1-done,0); if(rem<1e-9)rem=0;
+    const nsl=i===0?entry:P[i-1], fin=i===4&&rem===0;
+    const worst=cums[i]+coins*rem*sgn*(nsl-entry)-size*rem*FEE*2;
+    $('ls'+i).innerHTML=p>0?(fin?'<span class="hint">selesai</span>':pr(nsl)+' <small class="hint">'+(i===0?'BE':'TP'+i)+'</small>'):'–';
+    $('lcs'+i).hidden=fin||!(p>0); $('lcs'+i).dataset.raw=pr(nsl);
+    $('lw'+i).innerHTML=p>0?'<b class="'+(worst>=0?'pos':'neg')+'">'+sg(worst)+'</b>'+(fin?' <small class="hint">semua kena</small>':''):'–';
+    det.push('<tr><td>TP'+(i+1)+'</td><td>'+(p>0?(g>=0?'+':'-')+pct(mvi):'–')+'</td><td>'+(p>0?'<span class="'+(part>=0?'pos':'neg')+'">'+usd(part)+'</span>':'–')+'</td><td>'+(p>0?'<b class="'+(cum>=0?'pos':'neg')+'">'+spct(cum/cost)+'</b> · '+usd(cum):'–')+'</td></tr>');
+    if(p>0) lines.push('TP'+(i+1)+' '+pr(p)+' · '+Math.round(ci)+' koin'+(fin?'':' · lalu SL '+pr(nsl)));
+  });
+  $('ladDet').innerHTML=det.join(''); $('ladAll').dataset.raw=lines.join('\n');
+  const w=[]; if(Math.abs(sumA+M-100)>0.01) w.push('Total Tutup %'+(M>0?' + moonbag':'')+' = '+num(sumA+M,0)+'%, harusnya 100%.'); if(bad) w.push('Ada TP di sisi yang salah dari entry.');
+  if(P.some(p=>!(p>0))) w.push('Ada TP kosong atau harganya ≤ 0.');
+  const last=P[4]>0?P[4]:0;
+  const mc=coins*M/100; $('moonRow').hidden=!(M>0);
+  if(M>0){
+    const mAt=last?mc*sgn*(last-entry)-size*M/100*FEE*2:0, tot=cum+mAt;
+    $('ma').textContent=num(M,0); $('mk').textContent=num(mc,0); $('mcBtn').dataset.raw=Math.round(mc).toString();
+    $('mt').innerHTML=last?'<b class="'+(tot>=0?'pos':'neg')+'">'+sg(tot)+'</b> <small class="hint">kalau moonbag sampai TP5, belum dikunci</small>':'–';
+    const per=mc*entry*0.05;
+    $('moonInfo').textContent='🌙 Moonbag '+num(mc,0)+' koin jalan tanpa TP. Tiap harga lanjut 5% lagi setelah TP5: +'+usd(per)+' ('+spct(per/cost)+'). Setelah TP5 kena, SL moonbag ke harga TP4, lalu geser manual ikut struktur.';
+  } else $('moonInfo').textContent='';
+  $('ladWarn').textContent=w.join(' ');$('ladWarn').style.color=w.length?'var(--warn)':'';
+  const sp=simPrice; if(sp==null){$('sLadder').textContent='';return;}
+  if(sgn*(sp-entry)<=0){$('sLadder').textContent='';return;}
+  let real=0,frac=0,k=0; P.forEach((p,i)=>{if(p>0&&sgn*(sp-p)>=0){real+=parts[i];frac+=A[i]/100;k=i+1;}});
+  const rem=Math.max(1-frac,0), open=coins*rem*sgn*(sp-entry)-size*rem*FEE*2, tot=real+open;
+  $('sLadder').innerHTML='Dengan tangga TP'+(k?' (TP1–TP'+k+' sudah kena)':'')+': <b class="'+(tot>=0?'pos':'neg')+'">'+spct(tot/cost)+'</b> · '+usd(tot)+(k?' · terkunci '+usd(real):'');
+}
+
+function n(x){return x==null?null:parseFloat(String(x).replace(',','.'));}
+$('btnFill').onclick=()=>{
+  const t=$('paste').value,msg=$('fillMsg');
+  if(!t.trim()){msg.textContent='Kotaknya masih kosong. Paste verdict dulu.';msg.style.color='var(--short)';return;}
+  const agr=$('useAgr').checked,got=[];
+  let d=null,entry=null,sl=null,tp1=null,tp2=null,saldo=null,risk=null,half=false,tang=null,alok=null,moon=null,rec=null;
+  const k=t.match(/KALK:([^\n`]*)/i);
+  if(k){
+    const L=k[1],g=re=>{const m=L.match(re);return m?n(m[1]):null;};
+    d=/LONG/i.test(L)?'long':/SHORT/i.test(L)?'short':null;
+    entry=g(/entry\s*([\d.,]+)/i);sl=g(/SL\s*([\d.,]+)/i);tp1=g(/TP1\s*([\d.,]+)/i);tp2=g(/TP2\s*([\d.,]+)/i);
+    saldo=g(/saldo\s*\$?([\d.,]+)/i);risk=g(/risiko\s*([\d.,]+)/i);
+    const ae=g(/agresif\s*([\d.,]+)/i); if(agr&&ae){entry=ae;half=true;}
+    moon=g(/moonbag\s*([\d.,]+)/i);
+    const tgm=L.match(/tangga\s*([\d.,\/]+)/i); tang=tgm?tgm[1].split('/').map(n).filter(x=>x>0):null;
+    const alm=L.match(/alokasi\s*([\d\/]+)/i); alok=alm?alm[1].split('/').map(Number):null;
+    const rm2=L.match(/saran\s*([AB])\b/i); rec=rm2?rm2[1].toUpperCase():null;
+  }else{
+    const lab=t.match(/(MASUK|SIAP)\s+(LONG|SHORT)/i)||t.match(/(Short|Long)\s+di\s+(atap|lantai)/i);
+    if(lab){const w=/long|short/i.test(lab[2])?lab[2]:lab[1];d=/long/i.test(w)?'long':'short';}
+    const am=t.match(/AGRESIF:?\**:?\s*Limit\s+(Short|Long)\s+([\d.,]+)/i);
+    const em=t.match(/Entry\**\s+([\d.,]+)(?:\s*[–-]\s*([\d.,]+))?/i);
+    if(agr&&am){entry=n(am[2]);half=true;if(!d)d=/long/i.test(am[1])?'long':'short';}
+    else if(em){entry=em[2]?(n(em[1])+n(em[2]))/2:n(em[1]);}
+    const sm=t.match(/\bSL\**\s+([\d.,]+)/);if(sm)sl=n(sm[1]);
+    const t1=t.match(/TP1\**\s+([\d.,]+)/);if(t1)tp1=n(t1[1]);
+    const t2=t.match(/TP2\**\s+([\d.,]+)/);if(t2)tp2=n(t2[1]);
+    const sd=t.match(/saldo\s*\$([\d.,]+)/i);if(sd)saldo=n(sd[1]);
+    const rm=t.match(/rugi maks kalau SL kena:\s*\$([\d.,]+)/i);if(rm&&saldo)risk=n(rm[1])/saldo*100;
+  }
+  if(d){(d==='long'?$('btnLong'):$('btnShort')).click();got.push(d==='long'?'Buy/Long':'Sell/Short');}
+  modalManual=false;tpRec=rec;if(rec)got.push('saran TP '+rec);
+  const put=(id,v,lbl)=>{if(v!=null&&!isNaN(v)){$(id).value=+v.toFixed(6);got.push(lbl);}};
+  put('entry',entry,'entry');put('sl',sl,'SL');put('tp1',tp1,'TP A');put('tp2',tp2,'TP B');put('saldo',saldo,'saldo');put('risk',risk,'rugi maks');
+  if(moon!=null&&!isNaN(moon)){$('moon').value=moon;rescale();got.push('moonbag');}
+  allocRec=null;
+  if(alok&&alok.length===5&&alok.every(x=>x>=0)&&Math.abs(alok.reduce((a,b)=>a+b,0)+(+$('moon').value||0)-100)<0.5){alok.forEach((v,i)=>$('la'+i).value=v);allocRec=alok.join('/');got.push('alokasi');}
+  markPre();
+  if(tang&&tang.length>=2){const e0=+$('entry').value||tang[0],sg0=dir==='long'?1:-1,stp=(+$('ladStep').value||2.5)/100,arr=tang.slice(0,5);
+    while(arr.length<5)arr.push(+(arr[arr.length-1]+sg0*e0*stp).toFixed(6));
+    arr.forEach((v,i)=>$('lp'+i).value=v);$('ladAuto').checked=false;got.push('tangga');}
+  else $('ladAuto').checked=true;
+  $('half').checked=half; simPrice=null; calc();
+  const miss=['entry','SL','TP A'].filter(x=>!got.includes(x));
+  msg.style.color=miss.length?'var(--warn)':'var(--long)';
+  msg.textContent=miss.length?'Terisi: '+got.join(', ')+'. Belum ketemu: '+miss.join(', ')+'. Isi manual ya.':'Terisi: '+got.join(', ')+(half?' · size ½':'')+'.';
+};
+(function(){
+  const b=$('ladBody');
+  b.innerHTML=LAD_DEF.map((a,i)=>'<tr><td>TP'+(i+1)+'</td><td><div class="cell"><span class="tag" id="lj'+i+'" hidden></span><input class="cin pos" style="width:96px;font-size:14px!important" id="lp'+i+'" type="number" step="0.0001" aria-label="Harga TP'+(i+1)+'"><button class="copy cpi" data-src="lp'+i+'" aria-label="Copy harga TP'+(i+1)+'">Copy</button></div></td><td><div class="cell"><input class="cin" style="width:56px;font-size:14px!important" id="la'+i+'" type="number" value="'+a+'" step="5" min="0" aria-label="Tutup persen TP'+(i+1)+'"><span>% · <span id="lk'+i+'">–</span> koin</span><button class="copy cpi" id="lck'+i+'" aria-label="Copy koin TP'+(i+1)+'">Copy</button></div></td><td><div class="cell"><span id="ls'+i+'">–</span><button class="copy cpi" id="lcs'+i+'" aria-label="Copy SL setelah TP'+(i+1)+'">Copy</button></div></td><td id="lw'+i+'">–</td></tr>').join('')+
+    '<tr id="moonRow" hidden><td>🌙 Moon</td><td class="hint">tanpa TP</td><td><div class="cell"><span><span id="ma">–</span>% · <span id="mk">–</span> koin</span><button class="copy cpi" id="mcBtn" aria-label="Copy koin moonbag">Copy</button></div></td><td class="hint">–</td><td id="mt">–</td></tr>';
+  LAD_DEF.forEach((a,i)=>{$('lp'+i).addEventListener('input',()=>{$('ladAuto').checked=false;calc();});$('la'+i).addEventListener('input',calc);});
+  $('ladAuto').addEventListener('change',calc);
+  document.querySelectorAll('[data-pre]').forEach(x=>x.onclick=()=>{const p=PRESETS[x.dataset.pre];p.a.forEach((v,i)=>$('la'+i).value=v);$('moon').value=p.m;calc();});
+  $('moon').addEventListener('input',()=>{rescale();calc();});
+  $('ladStep').addEventListener('input',()=>{$('ladAuto').checked=true;calc();});
+  const doCopy=async(btn,v)=>{if(!v)return;let ok=false;
+    try{await navigator.clipboard.writeText(v);ok=true;}catch(_){try{const ta=document.createElement('textarea');ta.value=v;document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove();}catch(_2){}}
+    const old=btn.dataset.lbl||'Copy';btn.textContent=ok?'✓':'!';btn.classList.toggle('done',ok);
+    setTimeout(()=>{btn.textContent=old;btn.classList.remove('done');},1200);};
+  b.addEventListener('click',e=>{const btn=e.target.closest('button.cpi');if(!btn)return;doCopy(btn,btn.dataset.src?$(btn.dataset.src).value:btn.dataset.raw);});
+  $('ladAll').dataset.lbl='Copy semua';
+  $('ladAll').addEventListener('click',()=>doCopy($('ladAll'),$('ladAll').dataset.raw));
+  markPre();
+})();
+$('btnReset').onclick=()=>{
+  $('paste').value='';$('useAgr').checked=false;$('fillMsg').textContent='';$('sLadder').textContent='';
+  ['entry','sl','tp1','tp2'].forEach(id=>$(id).value='');
+  $('half').checked=false;$('risk').value=5;modalManual=false;tpRec=null;$('ladAuto').checked=true;$('ladStep').value=2.5;LAD_DEF.forEach((d,i)=>$('la'+i).value=d);$('moon').value=0;allocRec=null;markPre();simPrice=null;calc();
+};
+calc();
+
+// --- Hook Futures Desk: isi dari verdict Desk tanpa copy-paste ---
+window.fillKalk=function(kalk,half){
+  $('paste').value=kalk;$('useAgr').checked=false;$('btnFill').click();
+  if(half){$('half').checked=true;modalManual=false;calc();$('fillMsg').textContent+=' · size ½ (dari Desk)';}
+};
+try{const q=new URLSearchParams(location.search).get('kalk');if(q)window.fillKalk(q,new URLSearchParams(location.search).get('half')==='1');}catch(e){}
+</script>
+</body>
+</html>
