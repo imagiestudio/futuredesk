@@ -365,18 +365,20 @@ function verdict(){
   const pL=r5(100*sumL/tot,R.juri.pembulatan_peluang),pS=100-pL;
   const dir=pL>=pS?1:-1,p=Math.max(pL,pS);
   // ---- STRUKTUR ----
-  const pv4=pivots(k4,R.struktur.pivot,k4.length-150),pv15=pivots(k15,2,k15.length-96);
+  const pv4=pivots(k4,R.struktur.pivot,k4.length-150),pv4b=pivots(k4,2,k4.length-30),pv15=pivots(k15,2,k15.length-96);
   const ma7_4=sma(c4,7)[i4],ma99_4=sma(c4,99)[i4];
   const last24=k15.slice(-96),hi24=Math.max(...last24.map(x=>x.h)),lo24=Math.min(...last24.map(x=>x.l));
-  const res=[...pv4.H,ma25_4,ma99_4,hi24].filter(v=>v!=null&&v>price*1.0005).sort((a,b)=>a-b);
-  const sup=[...pv4.L,ma25_4,ma99_4,lo24].filter(v=>v!=null&&v<price*.9995).sort((a,b)=>b-a);
+  const above=a=>a.filter(v=>v!=null&&v>price*1.0005).sort((x,y)=>x-y),below=a=>a.filter(v=>v!=null&&v<price*.9995).sort((x,y)=>y-x);
+  const res=above([...pv4.H,...pv4b.H,ma25_4,ma99_4,hi24]),resMin=above([...pv15.H,ma7_4]);
+  const sup=below([...pv4.L,...pv4b.L,ma25_4,ma99_4,lo24]),supMin=below([...pv15.L,ma7_4]);
+  const tr4=k4.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-k4[i-1].c),Math.abs(x.l-k4[i-1].c)):x.h-x.l),atr4=rma(tr4,14)[i4];
   const atap=res[0]??null,lantai=sup[0]??null;
   const Z=R.struktur.zona_pct/100,buf=R.rencana.sl_buffer_pct/100;
   // ---- RENCANA (arah dir) ----
   function plan(d){
     const zone=d===1?lantai:atap;if(zone==null)return null;
     const inZone=d===1?(price-zone)/price<=Z:(zone-price)/price<=Z;
-    const near15=d===1?pv15.L.filter(v=>v<price&&v>=zone).sort((a,b)=>b-a)[0]:pv15.H.filter(v=>v>price&&v<=zone).sort((a,b)=>a-b)[0];
+    const near15=d===1?supMin.find(v=>v>zone*(1+Z)):resMin.find(v=>v<zone*(1-Z));
     let E2=zone,E1=inZone?price:(near15??(d===1?zone*(1+Z):zone*(1-Z)));
     const kol=d===1?I.hD:I.hU;
     if(kol!=null&&(d===1?kol<price&&kol>=E2*(1-Z):kol>price&&kol<=E2*(1+Z))){E2=d===1?Math.max(E2,kol*(1+buf)):Math.min(E2,kol*(1-buf));notes.push('E2 digeser sebelum kolam');}
@@ -387,6 +389,7 @@ function verdict(){
     // kalau level berikutnya sangat dekat (<0.6%), SL melewatinya juga
     if(d===1&&(slBase-beyond)/slBase<.006)slBase=Math.min(slBase,beyond);if(d===-1&&(beyond-slBase)/slBase<.006)slBase=Math.max(slBase,beyond);
     let SL=d===1?slBase*(1-buf):slBase*(1+buf);
+    const minD=(atr4||0)*.5;if(Math.abs(E2-SL)<minD)SL=E2-d*minD;
     // hindari angka bulat persis
     const mag=Math.pow(10,Math.floor(Math.log10(SL))-1);if(Math.abs(SL/mag-Math.round(SL/mag))<.05)SL=d===1?SL-mag*.3:SL+mag*.3;
     const entry=(E1+E2)/2;
@@ -437,7 +440,7 @@ function verdict(){
   let half=false;if(btcF&&btcF!==dir)half=true;if((dir===1&&j1<.5)||(dir===-1&&j1>.5))half=true;if(rem&&dir!==rem)half=true;
   let sz=null;
   if(P&&I.saldo){const slPct=Math.abs(P.entry-P.SL)/P.entry;const riskUsd=I.saldo*R.profil.risiko_pct/100*(half?.5:1);
-    const size=riskUsd/slPct,levMax=Math.max(1,Math.floor(R.profil.leverage_aman_faktor/(slPct*100))),lev=Math.min(R.profil.leverage_default,levMax);
+    const slFar=Math.max(Math.abs(P.E1-P.SL)/P.E1,Math.abs(P.E2-P.SL)/P.E2);const size=riskUsd/slPct,levMax=Math.max(1,Math.floor(R.profil.leverage_aman_faktor/(slFar*100))),lev=Math.min(R.profil.leverage_default,levMax);
     sz={size,each:size/2,lev,levMax,margin:size/lev,riskUsd,slPct};}
   // ---- WAKTU ----
   const n4=Math.ceil(now/H4)*H4,hNow=new Date(now+TZ*1e3).getUTCHours(),hChk=new Date(n4+TZ*1e3).getUTCHours();
@@ -445,7 +448,7 @@ function verdict(){
   // saran TP
   const saranB=P&&p>=70&&((dir===1&&j1>.5)||(dir===-1&&j1<.5))&&!P.kolBetween&&P.rr2>=1.5&&I.berita!=='makro';
   // breakdown
-  const bd=P&&p>=R.rencana.breakdown_min&&((dir===1&&j1>.5&&j4>.5)||(dir===-1&&j1<.5&&j4<.5));
+  const bd=P&&!caps.length&&p>=R.rencana.breakdown_min&&((dir===1&&j1>.5&&j4>.5)||(dir===-1&&j1<.5&&j4<.5));
   return{s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
     juri:{j1,j4,j15,jh,jb,js,sd1,sd4,st:st1.dir[i1],rsi12,K,Dv,cross},atap,lantai,I,fcur,fz};
 }
@@ -475,12 +478,12 @@ function fmtVerdict(V){
   if(P&&label!=='SKIP'){
     const lev=sz?sz.lev:10;
     L.push('',`**LANGKAH** (${lev}x · Isolated)`);
-    const ag=label==='SIAP'||label==='TUNGGU',mul=ag?.5:1;
+    const ag=label==='SIAP'||label==='TUNGGU',mul=ag&&!half?.5:1;
     if(sz)L.push(`☑️ Cek dulu: ${lev}x · Isolated · Size ${nf(sz.size*mul,0)} USDT`);
     const ic=dir===1?'🟢':'🔴',kind=dir===1?'Long':'Short';
     const each=sz?` · Size **${nf(sz.each*mul,0)} + ${nf(sz.each*mul,0)}**`:'';
     const tp=tidur?P.TP2:P.TP1;
-    const aggr=ag?' · ⚡ agresif ½':'';
+    const aggr=ag||half?' · size ½':'';
     L.push(`1. ${ic} **Limit ${kind} ${fp(P.E1)} + ${fp(P.E2)}**${each}${aggr} · SL ${fp(P.SL)} (−${pc(P.SL,P.entry)}) · TP ${fp(tp)} (+${pc(tp,P.entry)})`);
     let n=2;
     if(V.bd){const lvl=dir===1?(V.atap??P.TP1)*(1+RULES.rencana.breakdown_offset_pct/100):(V.lantai??P.TP1)*(1-RULES.rencana.breakdown_offset_pct/100);
