@@ -83,6 +83,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
     <button id="vToKalk">Buka di Kalkulator →</button>
     <button id="vLog">Catat ke log</button>
     <button id="vExp">Unduh log CSV</button>
+    <button id="vReset" title="Kosongkan heatmap, berita, sinyal (saldo tetap)">Reset</button>
     <span id="vLogN" style="color:var(--mut);font-size:12px"></span>
     <span class="tag" id="vTag"></span>
   </div>
@@ -213,7 +214,7 @@ async function load(){
   if(kb){sB.setData(kb.map(x=>({time:x.t,open:x.o,high:x.h,low:x.l,close:x.c})));const cb=kb.map(x=>x.c),tb=kb.map(x=>x.t);for(const n of [7,25,99])sBma[n].setData(ws(tb,sma(cb,n)));if(reset)cB.timeScale().setVisibleLogicalRange({from:kb.length-90,to:kb.length+3});}
   if(D.prem)lastNextFund=+D.prem.nextFundingTime;
   summarize(s,{k1,k4,k15,prem:D.prem,fund,oi,top,glb,tk,kb});
-  LAST={s,k1,k4,k15,prem:D.prem,fund,oi,kb,kb1:D.btc1d?kl(D.btc1d):null};renderVerdict();if(!DEMO)cekBerita(false);
+  if(LAST&&LAST.s!==s)resetCoinInputs();LAST={s,k1,k4,k15,prem:D.prem,fund,oi,kb,kb1:D.btc1d?kl(D.btc1d):null};renderVerdict();if(!DEMO)cekBerita(false);
 }
 
 // ---------- ringkasan ----------
@@ -561,6 +562,7 @@ function initVerdictUI(){
   document.getElementById('vExp').onclick=exportLog;
   document.getElementById('vNewsBtn').onclick=()=>cekBerita(true);
   document.getElementById('vToKalk').onclick=toKalk;
+  document.getElementById('vReset').onclick=()=>{resetCoinInputs();renderVerdict();if(!DEMO)cekBerita(true);};
   document.getElementById('tbDesk').onclick=()=>showTab('desk');document.getElementById('tbKalk').onclick=()=>showTab('kalk');
   document.getElementById('vHMPaste').addEventListener('input',applyHeatmapPaste);
   let a=[];try{a=JSON.parse(localStorage.getItem('fd_log')||'[]');}catch(e){}
@@ -624,6 +626,15 @@ function toKalk(){
   if(fr.contentWindow&&fr.contentWindow.fillKalk)go();else fr.addEventListener('load',go,{once:true});
 }
 function alert0(m){const el=document.getElementById('vTag');if(el){el.textContent=m;el.style.color='var(--dn)';setTimeout(()=>{el.style.color='';renderVerdict();},2500);}}
+
+// ---------- RESET INPUT PER KOIN ----------
+function resetCoinInputs(){
+  const g=id=>document.getElementById(id);
+  ['vHMPaste','vHU','vHD'].forEach(id=>g(id).value='');
+  g('vHUs').value='2';g('vHDs').value='2';g('vBerita').value='none';g('vSinyal').value='none';
+  g('vHMPaste').style.borderColor='';
+  const nb=g('vNews');nb.style.display='none';nb.innerHTML='';newsFor=null;
+}
 // ===================== END ENGINE =====================
 
 // ---------- UI ----------
