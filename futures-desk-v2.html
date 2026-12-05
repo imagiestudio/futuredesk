@@ -760,7 +760,17 @@ function kelDraw(I,saldo){
   // aksi sekarang
   const c=v=>`<button class="kc" data-c="${kx2(v)}">${fp(v)}</button>`;
   const ck=v=>`<button class="kc" data-c="${Math.round(v)}">${nf(v,0)}</button>`;
-  if(!hasSL){const s0=I.entry-sg*I.entry*0.02;steps.push(`Pasang SL ${c(s0)} · Mark Price`);}
+  if(!hasSL){
+    const inProfit=sg*(mark-be)/mark>0.005;
+    let s0;
+    if(inProfit){s0=be;steps.push(`Pasang SL ${c(s0)} (BE) · Mark Price · untung terkunci, nggak bisa balik rugi`);}
+    else{
+      const st=LASTV&&LASTV.s===I.pair?(sg===1?(LASTV.sup||[]).find(v=>v<mark):(LASTV.res||[]).find(v=>v>mark)):null;
+      s0=st?st*(1-sg*0.003):I.entry-sg*I.entry*0.02;
+      steps.push(`Pasang SL ${c(s0)} · Mark Price${st?' · di luar '+(sg===1?'lantai':'atap')+' terdekat':' · 2% dari entry (level struktur belum ada, buka pair ini di Desk)'}`);
+    }
+    if(saldo){const l=koin*Math.abs(s0-I.entry);if(sg*(mark-s0)>0&&sg*(I.entry-s0)>0&&l>saldo*0.0505)steps.push(`Rugi kalau SL itu kena ${nf(l/saldo*100,1)}% saldo, kurangi size dulu`);}
+  }
   else if(warn.includes('SL salah sisi atau salah ketik'))steps.push('Betulkan SL dulu (cek angka & sisi)');
   else{
     const tpIdx=I.kena;
@@ -790,7 +800,7 @@ function kelDraw(I,saldo){
   card.innerHTML=`
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
     <b style="font-size:16px">${head}</b><b style="font-size:20px" class="${pnl>=0?'b':'s'}">${kUsd(pnl)}</b></div>
-  <div style="color:var(--mut);margin:2px 0 10px">Mark ${fp(mark)} · ${hasSL?`SL ${fp(I.sl)} · kalau SL kena ${kUsd(slLoss)}`:'SL belum ada'} · progres ${nf(prog,2)}R${liq?` · liq ≈ ${fp(liq)}`:''}</div>
+  <div style="color:var(--mut);margin:2px 0 10px">Mark ${fp(mark)} · ${hasSL?`SL ${fp(I.sl)} · kalau SL kena ${kUsd(slLoss)}`:'SL belum ada'} · ${hasSL?'progres '+nf(prog,2)+'R':'progres – (SL belum ada)'}${liq?` · liq ≈ ${fp(liq)}`:''}</div>
   ${warn.slice(0,2).map(w=>`<div class="kw">⚠ ${w}</div>`).join('')}
   <div class="kl">Sekarang</div><ol class="ks">${steps.map(s=>`<li>${s}</li>`).join('')}</ol>
   <div class="kl">Tangga${rata?' <span style="color:var(--mut);font-weight:400">(sebagian level jarak rata 2,5%)</span>':''}</div>
