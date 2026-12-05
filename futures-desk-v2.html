@@ -43,14 +43,26 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 .vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.vbar .tag{color:var(--acc);font-size:12px;margin-left:auto}
 .tabsw{display:flex;gap:4px;margin-left:8px}.tabsw button{background:transparent;border:1px solid var(--line);color:var(--mut);padding:6px 12px}.tabsw button[aria-selected="true"]{color:var(--acc);border-color:var(--acc)}
 #tabKalk iframe{width:100%;height:calc(100vh - 62px);border:0;display:block}
+#tabKelola{padding:16px 20px 40px;max-width:1100px;margin:0 auto}
+.kc{background:transparent;border:1px dashed var(--line);padding:2px 7px;font:600 13px ui-monospace,Menlo,Consolas,monospace;color:var(--txt);border-radius:5px}
+.kc:hover{border-color:var(--acc);border-style:solid}
+.kw{background:#2a1215;border:1px solid #5c1d24;color:#ffb3bb;padding:6px 10px;border-radius:7px;margin:4px 0}
+.kl{margin:14px 0 4px;font-size:11px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.7px}
+.ks{margin:0;padding-left:20px;line-height:2}
+.kt{width:100%;border-collapse:collapse;font-size:13px}.kt th,.kt td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line)}.kt th{color:var(--mut);font-weight:500;font-size:11px}.kt td:first-child,.kt th:first-child{text-align:left}
+.tablewrap{overflow-x:auto}
 .trial{display:inline-block;background:#3a2f0b;color:var(--acc);font-size:10px;padding:2px 6px;border-radius:4px;margin-left:6px;vertical-align:middle}
-#vOut{margin-top:10px}
+#vOut{margin-top:10px;white-space:normal;font:13px/1.65 Inter,system-ui,sans-serif;color:var(--txt)}
+#vOut .ln{min-height:1.65em}#vOut b{color:#fff}#vOut .li{padding-left:14px;text-indent:-10px}
+#vOut .pbar{display:inline-flex;width:140px;height:8px;border-radius:4px;overflow:hidden;vertical-align:middle;margin:0 8px;background:var(--line)}
+#vOut .pbar i{display:block;height:100%}
+#vOut .kalk{font:12px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin-top:4px;display:inline-block}
 </style>
 </head>
 <body>
 <header>
   <div class="brand">Futures <b>Desk</b><span class="trial">v2 TRIAL</span></div>
-  <div class="tabsw" role="tablist"><button id="tbDesk" role="tab" aria-selected="true">Desk</button><button id="tbKalk" role="tab" aria-selected="false">Kalkulator</button></div>
+  <div class="tabsw" role="tablist"><button id="tbDesk" role="tab" aria-selected="true">Desk</button><button id="tbKalk" role="tab" aria-selected="false">Kalkulator</button><button id="tbKel" role="tab" aria-selected="false">Kelola</button></div>
   <input id="sym" value="BTCUSDT" spellcheck="false">
   <button class="pri" id="go">Muat</button>
   <span id="chips"></span>
@@ -88,7 +100,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
     <span class="tag" id="vTag"></span>
   </div>
   <div id="vNews" class="vf" style="display:none;margin-top:10px;flex-direction:column;align-items:stretch;gap:4px;font-size:12px"></div>
-  <pre id="vOut">Menunggu data…</pre>
+  <div id="vOut" class="vf" style="display:block">Menunggu data…</div>
 
   <h2>Chart</h2>
   <div class="grid3">
@@ -108,6 +120,26 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
   <h2>Konteks BTC · 4H</h2>
   <div class="pn"><div class="hd"><b>BTCUSDT</b><span>MA 7/25/99</span></div><div class="btc" id="cBtc"></div></div>
 </main>
+<section id="tabKelola" hidden>
+  <h2 style="margin-top:4px">Kelola posisi <span class="trial">TRIAL</span></h2>
+  <div id="kChips" style="margin-bottom:10px"></div>
+  <div class="vf" id="kelForm">
+    <label style="flex-basis:100%">Tempel posisi (dari Gemini)<input id="kPaste" placeholder="POSISI · ALGOUSDT · SHORT · entry 0.1035 · size 193 · lev 10 · SL 0.1100 · liq 0.1130" style="width:100%;max-width:700px;text-transform:none"></label>
+    <label>Pair<input id="kPair" placeholder="ALGOUSDT"></label>
+    <label>Arah<select id="kDir"><option value="long">Long</option><option value="short">Short</option></select></label>
+    <label>Mode<select id="kMode"><option value="iso">Isolated</option><option value="cross">Cross</option></select></label>
+    <label>Entry<input id="kEntry" inputmode="decimal"></label>
+    <label>Size USDT<input id="kSize" inputmode="decimal"></label>
+    <label>Koin (opsional)<input id="kKoin" inputmode="decimal"></label>
+    <label>Leverage<input id="kLev" inputmode="decimal" placeholder="10"></label>
+    <label>SL terpasang<input id="kSL" inputmode="decimal" placeholder="kosong = belum"></label>
+    <label>Liq (opsional)<input id="kLiq" inputmode="decimal"></label>
+    <label>TP terpasang<input id="kTP" inputmode="decimal" placeholder="opsional"></label>
+    <label>TP sudah kena<select id="kKena"><option value="0">belum</option><option value="1">TP1</option><option value="2">TP2</option><option value="3">TP3</option><option value="4">TP4</option></select></label>
+  </div>
+  <div class="vbar"><button id="kFromDesk">Pakai pair dari Desk</button><button id="kClose">Tutup posisi (hapus)</button><span style="color:var(--mut);font-size:12px">Harga mark live, update tiap 60 detik. Saldo diambil dari tab Desk.</span></div>
+  <div class="vf" id="kCard" style="display:block;margin-top:12px"></div>
+</section>
 <section id="tabKalk" hidden><iframe id="kalkFrame" title="Kalkulator Simulasi Futures" src="kalkulator.html"></iframe></section>
 
 <script>
@@ -534,7 +566,7 @@ function fmtVerdict(V){
 }
 function renderVerdict(){
   const V=verdict();LASTV=V;const el=document.getElementById('vOut');if(!el)return;
-  el.textContent=fmtVerdict(V);
+  const txt=fmtVerdict(V);el.dataset.raw=txt;el.innerHTML=mdRender(txt);
   const tag=document.getElementById('vTag');if(tag&&V&&!V.err)tag.textContent=`${V.label} ${V.dir===1?'LONG':'SHORT'} ${V.p}% · rules: ${RULES._src||'default'}`;
 }
 function logVerdict(){
@@ -556,14 +588,14 @@ function copyText(t,btn){const done=()=>{const o=btn.textContent;btn.textContent
 function initVerdictUI(){
   try{const sv=localStorage.getItem('fd_saldo');if(sv)document.getElementById('vSaldo').value=sv;}catch(e){}
   document.querySelectorAll('#vForm input,#vForm select').forEach(e=>e.addEventListener('input',()=>{saveInputs();renderVerdict();}));
-  document.getElementById('vCopy').onclick=e=>copyText(document.getElementById('vOut').textContent,e.target);
+  document.getElementById('vCopy').onclick=e=>copyText(document.getElementById('vOut').dataset.raw||'',e.target);
   document.getElementById('vCopyK').onclick=e=>{if(LASTV&&LASTV.kalk)copyText(LASTV.kalk,e.target);};
   document.getElementById('vLog').onclick=logVerdict;
   document.getElementById('vExp').onclick=exportLog;
   document.getElementById('vNewsBtn').onclick=()=>cekBerita(true);
   document.getElementById('vToKalk').onclick=toKalk;
   document.getElementById('vReset').onclick=()=>{resetCoinInputs();renderVerdict();if(!DEMO)cekBerita(true);};
-  document.getElementById('tbDesk').onclick=()=>showTab('desk');document.getElementById('tbKalk').onclick=()=>showTab('kalk');
+  document.getElementById('tbDesk').onclick=()=>showTab('desk');document.getElementById('tbKalk').onclick=()=>showTab('kalk');document.getElementById('tbKel').onclick=()=>showTab('kel');initKelola();
   document.getElementById('vHMPaste').addEventListener('input',applyHeatmapPaste);
   let a=[];try{a=JSON.parse(localStorage.getItem('fd_log')||'[]');}catch(e){}
   document.getElementById('vLogN').textContent=a.length+' tercatat';
@@ -615,8 +647,9 @@ function applyHeatmapPaste(){
 
 // ---------- TAB KALKULATOR ----------
 function showTab(t){
-  const k=t==='kalk';document.getElementById('tabDesk').hidden=k;document.getElementById('tabKalk').hidden=!k;
-  document.getElementById('tbDesk').setAttribute('aria-selected',!k);document.getElementById('tbKalk').setAttribute('aria-selected',k);
+  const M={desk:['tabDesk','tbDesk'],kalk:['tabKalk','tbKalk'],kel:['tabKelola','tbKel']};
+  for(const [k,[sec,btn]] of Object.entries(M)){document.getElementById(sec).hidden=k!==t;document.getElementById(btn).setAttribute('aria-selected',k===t);}
+  if(t==='kel'){if(!kelInputs().pair&&LAST)kelLoad(LAST.s);else kelRender();}
 }
 function toKalk(){
   const V=LASTV;if(!V||!V.kalk){alert0('Belum ada baris KALK (label SKIP atau saldo kosong).');return;}
@@ -634,6 +667,163 @@ function resetCoinInputs(){
   g('vHUs').value='2';g('vHDs').value='2';g('vBerita').value='none';g('vSinyal').value='none';
   g('vHMPaste').style.borderColor='';
   const nb=g('vNews');nb.style.display='none';nb.innerHTML='';newsFor=null;
+}
+
+// ===================== TAB KELOLA (posisi terbuka) =====================
+const KEL_ALOK=[35,30,20,10,5];
+const kg=id=>document.getElementById(id);
+const kNum=v=>{if(v==null)return null;v=String(v).trim();if(!v||v==='-')return null;v=/,\d{3}(?!\d)/.test(v)?v.replace(/,/g,''):v.replace(',','.');const n=parseFloat(v);return isFinite(n)?n:null;};
+const kx2=v=>v==null||!isFinite(v)?'':(+v.toPrecision(6)).toString();
+const kUsd=v=>(v<0?'−':'+')+'$'+Math.abs(v).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+let kMark=null,kMarkPair=null,kMarkT=0;
+
+function kelInputs(){
+  return{pair:(kg('kPair').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,''),dir:kg('kDir').value,mode:kg('kMode').value,
+    entry:kNum(kg('kEntry').value),size:kNum(kg('kSize').value),koin:kNum(kg('kKoin').value),lev:kNum(kg('kLev').value),
+    sl:kNum(kg('kSL').value),liq:kNum(kg('kLiq').value),tp:kNum(kg('kTP').value),kena:+kg('kKena').value||0};
+}
+function kelSave(){const I=kelInputs();if(!I.pair)return;try{localStorage.setItem('fd_pos_'+I.pair,JSON.stringify(I));}catch(e){}kelChips();}
+function kelLoad(pair){let I=null;try{I=JSON.parse(localStorage.getItem('fd_pos_'+pair)||'null');}catch(e){}
+  const set=(id,v)=>kg(id).value=v==null?'':v;
+  kg('kPair').value=pair;
+  if(I){kg('kDir').value=I.dir||'long';kg('kMode').value=I.mode||'iso';set('kEntry',I.entry);set('kSize',I.size);set('kKoin',I.koin);set('kLev',I.lev);set('kSL',I.sl);set('kLiq',I.liq);set('kTP',I.tp);kg('kKena').value=I.kena||0;}
+  else{['kEntry','kSize','kKoin','kLev','kSL','kLiq','kTP'].forEach(id=>kg(id).value='');kg('kKena').value=0;}
+  kMark=null;kelRender();}
+function kelPairs(){const a=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('fd_pos_'))a.push(k.slice(7));}}catch(e){}return a.sort();}
+function kelChips(){const cur=kelInputs().pair;kg('kChips').innerHTML=kelPairs().map(p=>`<button class="chip" data-p="${p}" style="${p===cur?'color:var(--acc);border-color:var(--acc)':''}">${p}</button>`).join(' ')||'<span style="color:var(--mut);font-size:12px">Belum ada posisi tersimpan.</span>';}
+
+function parsePosisi(t){
+  const o={},m=(re)=>{const x=t.match(re);return x?x[1]:null;};
+  const pr=t.match(/\b([A-Z0-9]{2,15}USDT?)\b/i);if(pr)o.pair=pr[1].toUpperCase();
+  if(/\bSHORT\b/i.test(t))o.dir='short';else if(/\bLONG\b/i.test(t))o.dir='long';
+  if(/\bcross\b/i.test(t))o.mode='cross';else if(/\bisolated\b/i.test(t))o.mode='iso';
+  o.entry=kNum(m(/entry\s*([\d.,]+)/i));o.size=kNum(m(/size\s*([\d.,]+)/i));o.koin=kNum(m(/koin\s*([\d.,]+)/i));
+  o.lev=kNum(m(/lev(?:erage)?\s*([\d.,]+)/i));o.liq=kNum(m(/liq\s*([\d.,]+)/i));o.tp=kNum(m(/\bTP\s*([\d.,]+)/i));
+  o.sl=/\bSL\s*-/i.test(t)?'':kNum(m(/\bSL\s*([\d.,]+)/i));
+  return o;
+}
+function kelPaste(){
+  const t=kg('kPaste').value.trim();if(!t)return;const o=parsePosisi(t);
+  if(o.pair&&o.pair!==kelInputs().pair){kelLoad(o.pair);}
+  const set=(id,v)=>{if(v!=null&&v!==undefined)kg(id).value=v===''?'':v;};
+  if(o.dir)kg('kDir').value=o.dir;if(o.mode)kg('kMode').value=o.mode;
+  set('kEntry',o.entry);set('kSize',o.size);set('kKoin',o.koin);set('kLev',o.lev);set('kSL',o.sl);set('kLiq',o.liq);set('kTP',o.tp);
+  kg('kPaste').style.borderColor=o.entry?'var(--up)':'var(--dn)';
+  kelSave();kelRender();
+}
+
+async function kelFetchMark(pair){
+  if(DEMO){kMark=LAST&&LAST.s===pair?(LAST.prem?+LAST.prem.markPrice:LAST.k4[LAST.k4.length-1].c):null;kMarkPair=pair;return;}
+  try{const r=await fetch(API+'/fapi/v1/premiumIndex?symbol='+pair);if(!r.ok)throw 0;const j=await r.json();kMark=+j.markPrice;kMarkPair=pair;kMarkT=Date.now();}
+  catch(e){kMark=null;}
+}
+
+function kelLevels(I,R1){
+  // level struktur dari Desk kalau pair sama, arah profit, minimal 0.5R dari entry
+  const sg=I.dir==='long'?1:-1;let lv=[];
+  if(LASTV&&LASTV.s===I.pair){lv=(sg===1?(LASTV.res||[]):(LASTV.sup||[])).filter(v=>sg*(v-I.entry)>=R1*.5);}
+  if(I.tp&&sg*(I.tp-I.entry)>0)lv=[I.tp,...lv.filter(v=>sg*(v-I.tp)>0)];
+  lv=[...new Set(lv)].sort((a,b)=>sg*(a-b));
+  const first=lv[0]??I.entry+sg*R1;const out=[first];
+  for(let i=1;i<5;i++){const nx=lv.find(v=>sg*(v-out[i-1])>I.entry*.004);out.push(nx??out[i-1]+sg*I.entry*.025);}
+  return{lv:out,rata:!lv.length||lv.length<5};
+}
+
+function kelRender(){
+  const I=kelInputs(),card=kg('kCard'),saldo=kNum(kg('vSaldo').value);
+  kelChips();
+  if(!I.pair||!I.entry||!(I.size||I.koin)){card.innerHTML='<div style="color:var(--mut)">Isi minimal pair, entry, dan size (atau tempel baris POSISI dari Gemini).</div>';return;}
+  if(kMarkPair!==I.pair||Date.now()-kMarkT>55e3){kelFetchMark(I.pair).then(()=>{if(kMarkPair===I.pair)kelDraw(I,saldo);});}
+  kelDraw(I,saldo);
+}
+function kelDraw(I,saldo){
+  const card=kg('kCard'),sg=I.dir==='long'?1:-1,mark=kMark;
+  if(!mark){card.innerHTML='<div style="color:var(--mut)">Mengambil harga mark '+I.pair+'…</div>';return;}
+  DEC=decFor(mark);
+  const koin=I.koin||I.size/mark,lev=I.lev||10;
+  const margin=koin*I.entry/lev,pnl=koin*sg*(mark-I.entry),fee=koin*I.entry*0.0005*2;
+  const hasSL=I.sl!=null&&I.sl>0,R1=hasSL?Math.abs(I.entry-I.sl):I.entry*.02;
+  const prog=sg*(mark-I.entry)/R1;
+  const slLoss=hasSL?koin*sg*(I.sl-I.entry)-fee:null;
+  const be=I.entry*(1+sg*0.0012);
+  const liq=I.liq||(I.mode==='iso'?I.entry*(1-sg*(1/lev-0.005)):null);
+  const warn=[],steps=[];
+  // cek wajib
+  if(hasSL&&(I.sl>1.5*mark||I.sl<0.67*mark||(sg===1&&I.sl>=mark)||(sg===-1&&I.sl<=mark)))warn.push('SL salah sisi atau salah ketik');
+  if(!hasSL)warn.push('SL belum ada');
+  if(hasSL&&slLoss<0&&saldo&&-slLoss>saldo*0.0505)warn.push(`Rugi kalau SL kena ${nf(-slLoss/saldo*100,1)}% saldo (>5%)`);
+  if(hasSL&&liq&&(sg===1?liq>=I.sl:liq<=I.sl))warn.push('Likuidasi kena sebelum SL');
+  if(I.mode==='cross'&&!hasSL)warn.push('Cross tanpa SL: seluruh saldo jadi jaminan');
+  // tangga
+  const{lv,rata}=kelLevels(I,R1);
+  const alok=KEL_ALOK;
+  // aksi sekarang
+  const c=v=>`<button class="kc" data-c="${kx2(v)}">${fp(v)}</button>`;
+  const ck=v=>`<button class="kc" data-c="${Math.round(v)}">${nf(v,0)}</button>`;
+  if(!hasSL){const s0=I.entry-sg*I.entry*0.02;steps.push(`Pasang SL ${c(s0)} · Mark Price`);}
+  else if(warn.includes('SL salah sisi atau salah ketik'))steps.push('Betulkan SL dulu (cek angka & sisi)');
+  else{
+    const tpIdx=I.kena;
+    if(tpIdx===0){
+      if(prog>=.995||pnl/margin>=.5){const q=koin*alok[0]/100;steps.push(`Tutup ${alok[0]}% = ${ck(q)} koin · Market · Reduce-Only`);steps.push(`Geser SL ke ${c(be)} (BE)`);}
+      else if(prog>=.495){steps.push(`Geser SL ke ${c(be)} (BE)`);}
+      else steps.push(`Biarkan · progres ${nf(prog,2)}R · SL ${fp(I.sl)} tetap`);
+    }else{
+      const nsl=tpIdx===1?be:lv[tpIdx-2];
+      const tooClose=Math.abs(nsl-mark)/mark<.005;
+      steps.push(tooClose?`SL tahan di ${c(I.sl)} (level baru terlalu dekat harga)`:`Geser SL ke ${c(nsl)}${tpIdx===1?' (BE)':' (TP'+(tpIdx-1)+')'}`);
+    }
+  }
+  if(saldo&&-(slLoss??0)>saldo*0.0505&&hasSL&&(1-saldo*0.05/(-slLoss))>=.05){const cut=1-saldo*0.05/(-slLoss);steps.push(`Kurangi ${nf(cut*100,0)}% = ${ck(koin*cut)} koin biar rugi SL ≤5%`);}
+  // tabel tangga (yang belum kena)
+  let rows='',lines=[],cum=0,left=1;
+  for(let i=0;i<5;i++){
+    const q=koin*alok[i]/100,part=q*sg*(lv[i]-I.entry);
+    if(i<I.kena){cum+=part;left-=alok[i]/100;continue;}
+    cum+=part;left-=alok[i]/100;if(left<1e-9)left=0;
+    const nsl=i===0?be:lv[i-1],fin=i===4;
+    const back=cum+koin*left*sg*(nsl-I.entry)-fee;
+    rows+=`<tr><td>TP${i+1}</td><td>${c(lv[i])}</td><td>${ck(q)}</td><td>${fin?'<span style="color:var(--mut)">selesai</span>':c(nsl)}</td><td class="${back>=0?'b':'s'}">${kUsd(fin?cum-fee:back)}${fin?' <span style="color:var(--mut)">semua kena</span>':''}</td></tr>`;
+    lines.push(`TP${i+1} ${kx2(lv[i])} · ${Math.round(q)} koin${fin?'':' · lalu SL '+kx2(nsl)}`);
+  }
+  const head=`${I.dir==='long'?'LONG':'SHORT'} ${I.pair} · ${lev}x · ${I.mode==='cross'?'Cross':'Isolated'}`;
+  card.innerHTML=`
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+    <b style="font-size:16px">${head}</b><b style="font-size:20px" class="${pnl>=0?'b':'s'}">${kUsd(pnl)}</b></div>
+  <div style="color:var(--mut);margin:2px 0 10px">Mark ${fp(mark)} · ${hasSL?`SL ${fp(I.sl)} · kalau SL kena ${kUsd(slLoss)}`:'SL belum ada'} · progres ${nf(prog,2)}R${liq?` · liq ≈ ${fp(liq)}`:''}</div>
+  ${warn.slice(0,2).map(w=>`<div class="kw">⚠ ${w}</div>`).join('')}
+  <div class="kl">Sekarang</div><ol class="ks">${steps.map(s=>`<li>${s}</li>`).join('')}</ol>
+  <div class="kl">Tangga${rata?' <span style="color:var(--mut);font-weight:400">(sebagian level jarak rata 2,5%)</span>':''}</div>
+  <div class="tablewrap"><table class="kt"><thead><tr><th>TP</th><th>Harga</th><th>Jual (koin)</th><th>Lalu SL ke</th><th>Total kalau balik</th></tr></thead><tbody>${rows||'<tr><td colspan="5" style="color:var(--mut)">Semua TP sudah kena.</td></tr>'}</tbody></table></div>
+  <button id="kAll" class="pri" style="margin-top:10px" data-c="${lines.join('\n')}">Copy semua</button>
+  <div style="color:var(--mut);font-size:12px;margin-top:8px">Tutup sebagian: form kanan → Market → centang Reduce-Only → tombol berlawanan arah. Trigger TP/SL: Mark Price. Jangan pakai Reverse.</div>`;
+}
+function initKelola(){
+  kg('kelForm').addEventListener('input',e=>{if(e.target.id==='kPaste')return;if(e.target.id==='kPair')return;kelSave();kelRender();});
+  kg('kPair').addEventListener('change',()=>kelLoad(kelInputs().pair));
+  kg('kPaste').addEventListener('input',kelPaste);
+  kg('kChips').addEventListener('click',e=>{const p=e.target.dataset&&e.target.dataset.p;if(p)kelLoad(p);});
+  kg('kClose').onclick=()=>{const p=kelInputs().pair;if(!p)return;try{localStorage.removeItem('fd_pos_'+p);}catch(e){}kg('kPaste').value='';kelLoad(p);};
+  kg('kFromDesk').onclick=()=>{const p=(LAST&&LAST.s)||kg('sym').value.trim().toUpperCase();if(p)kelLoad(p);};
+  kg('kCard').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)copyText(b.dataset.c,b);});
+  setInterval(()=>{if(!kg('tabKelola').hidden)kelRender();},60000);
+}
+// ===================== END KELOLA =====================
+
+// ---------- RENDER VERDICT (tampilan) ----------
+function mdRender(t){
+  const esc=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const inl=x=>esc(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g,'$1<i>$2</i>');
+  const out=[];let code=false;
+  for(const raw of t.split('\n')){
+    if(raw.trim()==='```'){code=!code;continue;}
+    if(code){out.push('<div class="kalk">'+esc(raw)+'</div>');continue;}
+    const pm=raw.match(/^Peluang\s+[▓░]+\s+Short\s+(\d+)%\s+·\s+Long\s+(\d+)%/);
+    if(pm){out.push(`<div class="ln">Peluang <span class="pbar"><i style="width:${pm[1]}%;background:var(--dn)"></i><i style="width:${pm[2]}%;background:var(--up)"></i></span><span class="s">Short ${pm[1]}%</span> · <span class="b">Long ${pm[2]}%</span></div>`);continue;}
+    if(/^\s*-\s/.test(raw)){out.push('<div class="ln li">• '+inl(raw.replace(/^\s*-\s/,''))+'</div>');continue;}
+    out.push('<div class="ln">'+(raw.trim()?inl(raw):'')+'</div>');
+  }
+  return out.join('');
 }
 // ===================== END ENGINE =====================
 
