@@ -433,7 +433,17 @@ function verdict(){
   if(alt&&kb&&b4!==0&&b4!==dir)jejak.push({c:5,t:'BTC 4H melawan arah rencana'});
   // ---- LABEL ----
   const conflict=(j1>.5&&j4<.5)||(j1<.5&&j4>.5);
-  let label;
+  let label;const why=[];
+  if(!P)why.push('atap/lantai tidak ketemu');
+  else{
+    if(p<R.label.tunggu)why.push(`peluang ${p}% (<${R.label.tunggu}%)`);
+    if(P.rr2<R.label.rr_skip)why.push(`R:R TP2 ${nf(P.rr2,2)} (<${R.label.rr_skip})`);
+  }
+  const whyT=[];
+  if(P){if(p>=R.label.tunggu&&p<R.label.masuk)whyT.push(`peluang ${p}% (<${R.label.masuk}%)`);
+    if(conflict)whyT.push('1D vs 4H beda arah');
+    if(p>=R.label.masuk){if(!P.inZone)whyT.push('harga belum di zona');else if(!confirm)whyT.push('belum ada konfirmasi 15m');if(P.rr2<R.label.rr_masuk)whyT.push(`R:R TP2 ${nf(P.rr2,2)} (<${R.label.rr_masuk})`);}
+  }
   if(!P)label='SKIP';
   else if(p<R.label.tunggu||P.rr2<R.label.rr_skip)label='SKIP';
   else if(p<R.label.masuk||conflict)label='TUNGGU';
@@ -460,7 +470,7 @@ function verdict(){
   // breakdown
   const bd=P&&!caps.length&&p>=R.rencana.breakdown_min&&((dir===1&&j1>.5&&j4>.5)||(dir===-1&&j1<.5&&j4<.5));
   const src=v=>SRC.get(v)||'';
-  return{src,sup:sup.slice(0,3),res:res.slice(0,3),s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
+  return{why,whyT,src,sup:sup.slice(0,3),res:res.slice(0,3),s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
     juri:{j1,j4,j15,jh,jb,js,sd1,sd4,st:st1.dir[i1],rsi12,K,Dv,cross},atap,lantai,I,fcur,fz};
 }
 
@@ -478,6 +488,10 @@ function fmtVerdict(V){
   L.push(`**${s} · ${fp(price)} · ${wibFull(V.now)}**`,'');
   L.push(`**${Lb}${label==='SKIP'||label==='TUNGGU'?'':' '+arah} · ${lok}**`);
   L.push(`Peluang ${bar(pS)} Short ${pS}% · Long ${pL}%`);
+  if(label==='SKIP'&&V.why.length)L.push('⛔ Alasan SKIP: '+V.why.join(' · '));
+  if(label==='TUNGGU'&&V.whyT.length)L.push('⚪ Alasan TUNGGU: '+V.whyT.join(' · '));
+  if(label==='SIAP'&&V.whyT.length)L.push('🟡 Belum MASUK: '+V.whyT.join(' · '));
+  if(P)L.push(`📐 R:R TP1 ${nf(P.rr1,2)} · TP2 ${nf(P.rr2,2)} · SL ${pc(P.SL,P.entry)} dari entry rata-rata`);
   for(const c of caps)L.push(c);
   for(const w of warn)L.push('⚠️ '+w);
   if(!I.saldo)L.push('⚠️ Saldo futures sekarang berapa? (isi di kotak Saldo)');
@@ -489,6 +503,7 @@ function fmtVerdict(V){
   const lv=a=>a.map(v=>`${fp(v)} (${V.src(v)})`).join(' · ');
   L.push(`- 📍 Atap: ${lv(V.res)||'–'}`);L.push(`- 📍 Lantai: ${lv(V.sup)||'–'}`);
   if(P)L.push(`- 📍 E1 dari: ${V.src(P.E1)||(P.inZone?'harga sekarang':'tepi zona')} · E2 dari: ${V.src(P.E2)||'zona'}`);
+  if(P&&label==='SKIP'&&p>=RULES.label.tunggu)L.push('','_Rencana tidak disarankan (R:R kurang). Ditampilkan cuma buat perbandingan:_ '+`${dir===1?'Long':'Short'} ${fp(P.E1)} + ${fp(P.E2)} · SL ${fp(P.SL)} · TP1 ${fp(P.TP1)} · TP2 ${fp(P.TP2)}`);
   if(P&&label!=='SKIP'){
     const lev=sz?sz.lev:10;
     L.push('',`**LANGKAH** (${lev}x · Isolated)`);
@@ -524,7 +539,7 @@ function renderVerdict(){
 function logVerdict(){
   const V=LASTV;if(!V||V.err)return;
   const row={waktu:wibFull(V.now),pair:V.s,harga:kx(V.price),label:V.label,arah:V.dir===1?'LONG':'SHORT',peluang:V.p,
-    E1:kx(V.P?.E1),E2:kx(V.P?.E2),SL:kx(V.P?.SL),TP1:kx(V.P?.TP1),TP2:kx(V.P?.TP2),filter:V.caps.join(' | '),verdict_skill:'',hasil:''};
+    E1:kx(V.P?.E1),E2:kx(V.P?.E2),SL:kx(V.P?.SL),TP1:kx(V.P?.TP1),TP2:kx(V.P?.TP2),alasan:[...V.why,...V.whyT].join(' | '),rr2:V.P?nf(V.P.rr2,2):'',filter:V.caps.join(' | '),verdict_skill:'',hasil:''};
   let a=[];try{a=JSON.parse(localStorage.getItem('fd_log')||'[]');}catch(e){}
   a.push(row);try{localStorage.setItem('fd_log',JSON.stringify(a));}catch(e){}
   document.getElementById('vLogN').textContent=a.length+' tercatat';
