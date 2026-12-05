@@ -21,11 +21,12 @@ label.auto{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12
 main{padding:16px 20px 40px;max-width:1700px;margin:0 auto}
 .err{display:none;background:#2a1215;border:1px solid #5c1d24;color:#ffb3bb;padding:10px 14px;border-radius:8px;margin-bottom:14px}
 h2{font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.8px;margin:22px 0 10px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
-.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.cards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(128px,1fr);gap:8px;overflow-x:auto;padding-bottom:2px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
 .c .t{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
-.c .v{font-size:17px;font-weight:600;margin:2px 0;font-variant-numeric:tabular-nums}
-.c .l{font-size:12px}
+.c .v{font-size:14px;font-weight:600;margin:1px 0;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c .l{font-size:11px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.c .t{font-size:10px!important}
 .b{color:var(--up)}.s{color:var(--dn)}.n{color:var(--mut)}
 .sumwrap{position:relative;margin-top:10px}
 pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0;white-space:pre-wrap;font:12px/1.6 ui-monospace,Menlo,Consolas,monospace;color:#cfd3d8}
@@ -75,12 +76,10 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 
   <h2>Ringkasan</h2>
   <div class="cards" id="cards"></div>
-  <div class="sumwrap"><pre id="sum">Memuat…</pre><button id="copy">Copy</button></div>
-
-  <h2>Verdict otomatis <span class="trial">TRIAL</span></h2>
+    <h2>Verdict otomatis <span class="trial">TRIAL</span></h2>
   <div class="vf" id="vForm">
-    <label>Saldo USDT<input id="vSaldo" inputmode="decimal" placeholder="120"></label>
-    <label style="flex-basis:100%">Tempel heatmap (dari Gem)<input id="vHMPaste" placeholder="HEATMAP · harga 0.1035 · atas 0.1111 besar · bawah 0.0950 sedang" style="width:100%;max-width:620px;text-transform:none"></label>
+    <label>Saldo USDT<input id="vSaldo" inputmode="decimal" placeholder="120" style="width:90px"></label>
+    <label style="flex:1 1 360px">Tempel heatmap (dari Gemini)<input id="vHMPaste" placeholder="HEATMAP · atas 0.1111 besar · bawah 0.0950 sedang" style="width:100%;text-transform:none"></label>
     <label>Kolam atas (harga)<input id="vHU" inputmode="decimal" placeholder="opsional"></label>
     <label>Besar<select id="vHUs"><option value="1">kecil</option><option value="2" selected>sedang</option><option value="3">besar</option></select></label>
     <label>Kolam bawah (harga)<input id="vHD" inputmode="decimal" placeholder="opsional"></label>
@@ -101,6 +100,9 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
   </div>
   <div id="vNews" class="vf" style="display:none;margin-top:10px;flex-direction:column;align-items:stretch;gap:4px;font-size:12px"></div>
   <div id="vOut" class="vf" style="display:block">Menunggu data…</div>
+
+  <h2>Snapshot data</h2>
+  <div class="sumwrap"><pre id="sum">Memuat…</pre><button id="copy">Copy</button></div>
 
   <h2>Chart</h2>
   <div class="grid3">
