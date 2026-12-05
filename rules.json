@@ -1,0 +1,116 @@
+{
+  "_meta": {
+    "name": "entry-decider rules",
+    "version": "0.1",
+    "source": "SKILL.md entry-decider v31 + futures-toolkit.md",
+    "note": "Semua angka di sini = parameter. Ubah di file ini, mesin di Futures Desk ikut berubah tanpa ganti kode."
+  },
+
+  "profil": {
+    "risiko_pct": 5,
+    "risiko_pct_setelah_3_kalah": 2.5,
+    "risiko_portofolio_maks_pct": 10,
+    "leverage_default": 10,
+    "leverage_aman_faktor": 80,
+    "margin_mode": "Isolated",
+    "trigger_tp_sl": "Mark Price",
+    "jam_close_4h_wib": [3, 7, 11, 15, 19, 23],
+    "mode_tidur": { "mulai_verdict_jam": 19, "tidur_dari": "21:00", "bangun": "04:30" }
+  },
+
+  "juri": {
+    "bobot": { "1D": 3, "4H": 2, "15m": 1, "heatmap": 1, "berita": 1, "sinyal": 1 },
+    "1D": {
+      "sub_sinyal": ["susunan_ma", "harga_vs_ma25", "supertrend"],
+      "cara": "tiap sub-sinyal = 1/3 suara. bullish -> Long, bearish -> Short, campur -> 1/2:1/2"
+    },
+    "4H": {
+      "sub_sinyal": ["susunan_ma", "harga_vs_ma25", "rsi12_vs_50"],
+      "cara": "sama dengan 1D"
+    },
+    "15m": {
+      "long": "Stoch K cross naik dari bawah 20",
+      "short": "Stoch K cross turun dari atas 80",
+      "lainnya": "1/2:1/2",
+      "syarat": "hanya dihitung kalau searah 1D, kalau melawan -> 1/2:1/2"
+    },
+    "heatmap": { "input": "manual", "cara": "kolam terbesar/terdekat atas -> Long (magnet), bawah -> Short" },
+    "berita": { "input": "manual", "pilihan": ["tidak ada", "katalis long", "katalis short", "veto risiko", "makro <=4 jam"] },
+    "sinyal": { "input": "manual", "pilihan": ["tidak ada", "long", "short"] },
+    "pembulatan_peluang": 5
+  },
+
+  "filter": {
+    "rem_pump": {
+      "aktif_jika": { "naik_kali_7h": 5, "turun_pct_7h": 80, "dan_tidak_ada_katalis": true },
+      "efek": "searah gerakan maks TUNGGU, tanpa limit searah",
+      "mati_jika": { "koreksi_dari_puncak_pct": 50, "atau_katalis_ditemukan": true }
+    },
+    "btc": {
+      "khusus": "altcoin",
+      "aktif_jika": "susunan MA BTC 1D DAN 4H berlawanan arah rencana",
+      "efek": "maks TUNGGU, size 1/2"
+    },
+    "squeeze": {
+      "aktif_jika_semua": {
+        "candle_1d_pct": 30,
+        "atau_gerak_2hari_pct": 50,
+        "funding_pct_8h": 0.05,
+        "rsi12_4h_atas": 70,
+        "rsi12_4h_bawah": 30
+      },
+      "efek": "suara 4H + heatmap pindah ke lawan tren; searah tren maks TUNGGU",
+      "mati_jika": { "funding_pct_8h_di_bawah": 0.03, "atau_kolam_lawan_tersapu": true }
+    }
+  },
+
+  "jejak_bandar": {
+    "cek1_kolam_belum_disapu_pct": 3,
+    "cek3_keramaian": { "funding_pct_8h": 0.03, "funding_z": 2, "oi_naik": true, "harga_stagnan_pct": 1 },
+    "cek4_level_jelas": ["angka bulat", "high/low 24H", "double top/bottom"],
+    "cek5_btc_4h_melawan": true,
+    "netral_jika_jejak_kurang_dari": 2,
+    "efek_cek1_plus_cek3": "MASUK turun ke SIAP"
+  },
+
+  "struktur": {
+    "pivot_bar_kiri_kanan": 3,
+    "zona_toleransi_pct": 1.0,
+    "sumber_atap_lantai": ["pivot 4H terdekat", "MA25 4H", "MA99 4H", "high/low 24H"],
+    "sapuan": "ekor menembus pivot/kolam lalu close balik di dalam"
+  },
+
+  "label": {
+    "MASUK": { "peluang_min": 70, "di_zona": true, "konfirmasi_15m": true, "rr_tp2_min": 1.5 },
+    "SIAP": { "peluang_min": 70, "di_zona": false },
+    "TUNGGU": { "peluang_min": 55, "peluang_maks": 69, "atau": "1D vs 4H konflik" },
+    "SKIP": { "peluang_maks": 54, "atau_rr_tp2_di_bawah": 1, "atau": "data inti tidak ada" },
+    "tengah_range_maks": "SIAP"
+  },
+
+  "rencana": {
+    "entry": { "E1": "level reaksi terdekat di sisi zona (sebelum kolam)", "E2": "tengah zona", "porsi": [50, 50] },
+    "sl": "di luar atap/lantai + di luar kolam terdekat + buffer",
+    "sl_buffer_pct": 0.3,
+    "tp": { "TP1": "struktur/kolam berikutnya", "TP2": "struktur/kolam setelahnya" },
+    "breakdown": { "peluang_min": 75, "syarat": "1D+4H searah", "offset_pct": 0.3, "size": 0.5 },
+    "scalp": { "syarat": "15m melawan 1D/4H + TP dekat + rr>=1", "size": 0.5, "tp": 1 },
+    "agresif": { "di_label": "SIAP", "size": 0.5 },
+    "size_rumus": "Size = (Saldo x risiko%) / jarak SL%",
+    "leverage_maks_rumus": "floor(80 / jarak SL%)",
+    "saran_tp_B_jika_semua": ["peluang>=70", "searah 1D", "tanpa kolam antara TP1-TP2", "rr_tp2>=1.5", "tanpa makro 24 jam"],
+    "tangga_alokasi_default": [35, 30, 20, 10, 5],
+    "tangga_alokasi_ada_kolam": [50, 25, 15, 7, 3]
+  },
+
+  "kelola": {
+    "aksi": [
+      { "progres_R_min": 0.5, "aksi": "SL ke sedikit di luar BE" },
+      { "progres_R_min": 1.0, "atau_pnl_pct": 50, "aksi": "tutup sebagian sesuai tangga + SL ke BE" },
+      { "event": "TP1 kena", "aksi": "SL ke BE" },
+      { "event": "TPn kena", "aksi": "SL ke TP sebelumnya" }
+    ],
+    "cek_wajib": ["SL salah ketik (>1.5x / <0.67x harga / sisi salah)", "SL kosong", "rugi SL > 5% saldo", "Liq sebelum SL", "order lawan arah menggantung"],
+    "sl_tangga_min_jarak_pct": 0.5
+  }
+}
