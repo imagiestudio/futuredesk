@@ -368,7 +368,9 @@ function verdict(){
   const pv4=pivots(k4,R.struktur.pivot,k4.length-150),pv4b=pivots(k4,2,k4.length-30),pv15=pivots(k15,2,k15.length-96);
   const ma7_4=sma(c4,7)[i4],ma99_4=sma(c4,99)[i4];
   const last24=k15.slice(-96),hi24=Math.max(...last24.map(x=>x.h)),lo24=Math.min(...last24.map(x=>x.l));
-  const above=a=>a.filter(v=>v!=null&&v>price*1.0005).sort((x,y)=>x-y),below=a=>a.filter(v=>v!=null&&v<price*.9995).sort((x,y)=>y-x);
+  const uq=a=>[...new Set(a.filter(v=>v!=null))];const above=a=>uq(a).filter(v=>v>price*1.0005).sort((x,y)=>x-y),below=a=>uq(a).filter(v=>v<price*.9995).sort((x,y)=>y-x);
+  const SRC=new Map(),tg=(a,t)=>{a.forEach(v=>{if(v!=null&&!SRC.has(v))SRC.set(v,t);});return a;};
+  tg([ma7_4],'MA7 4H');tg([ma25_4],'MA25 4H');tg([ma99_4],'MA99 4H');tg([hi24],'high 24H');tg([lo24],'low 24H');tg(pv4.H,'pivot 4H');tg(pv4.L,'pivot 4H');tg(pv4b.H,'pivot 4H baru');tg(pv4b.L,'pivot 4H baru');tg(pv15.H,'pivot 15m');tg(pv15.L,'pivot 15m');
   const res=above([...pv4.H,...pv4b.H,ma25_4,ma99_4,hi24]),resMin=above([...pv15.H,ma7_4]);
   const sup=below([...pv4.L,...pv4b.L,ma25_4,ma99_4,lo24]),supMin=below([...pv15.L,ma7_4]);
   const tr4=k4.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-k4[i-1].c),Math.abs(x.l-k4[i-1].c)):x.h-x.l),atr4=rma(tr4,14)[i4];
@@ -449,7 +451,8 @@ function verdict(){
   const saranB=P&&p>=70&&((dir===1&&j1>.5)||(dir===-1&&j1<.5))&&!P.kolBetween&&P.rr2>=1.5&&I.berita!=='makro';
   // breakdown
   const bd=P&&!caps.length&&p>=R.rencana.breakdown_min&&((dir===1&&j1>.5&&j4>.5)||(dir===-1&&j1<.5&&j4<.5));
-  return{s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
+  const src=v=>SRC.get(v)||'';
+  return{src,sup:sup.slice(0,3),res:res.slice(0,3),s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
     juri:{j1,j4,j15,jh,jb,js,sd1,sd4,st:st1.dir[i1],rsi12,K,Dv,cross},atap,lantai,I,fcur,fz};
 }
 
@@ -475,6 +478,9 @@ function fmtVerdict(V){
   L.push(`- **4H** ${arrow(juri.j4)} ${juri.sd4===1?'MA naik':juri.sd4===-1?'MA turun':'MA kusut'} · RSI12 ${nf(juri.rsi12,0)}`);
   L.push(`- **15m** ${arrow(juri.j15)} Stoch ${nf(juri.K,0)}/${nf(juri.Dv,0)}${juri.cross?' · '+juri.cross:''}`);
   L.push(`- → ${arah.toLowerCase()} ${lok}${V.atap?` · atap ${fp(V.atap)}`:''}${V.lantai?` · lantai ${fp(V.lantai)}`:''}`);
+  const lv=a=>a.map(v=>`${fp(v)} (${V.src(v)})`).join(' · ');
+  L.push(`- 📍 Atap: ${lv(V.res)||'–'}`);L.push(`- 📍 Lantai: ${lv(V.sup)||'–'}`);
+  if(P)L.push(`- 📍 E1 dari: ${V.src(P.E1)||(P.inZone?'harga sekarang':'tepi zona')} · E2 dari: ${V.src(P.E2)||'zona'}`);
   if(P&&label!=='SKIP'){
     const lev=sz?sz.lev:10;
     L.push('',`**LANGKAH** (${lev}x · Isolated)`);
