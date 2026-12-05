@@ -70,6 +70,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
     <label>Kolam bawah (harga)<input id="vHD" inputmode="decimal" placeholder="opsional"></label>
     <label>Besar<select id="vHDs"><option value="1">kecil</option><option value="2" selected>sedang</option><option value="3">besar</option></select></label>
     <label>Berita<select id="vBerita"><option value="none">belum dicek</option><option value="aman">aman</option><option value="long">katalis Long</option><option value="short">katalis Short</option><option value="veto">risiko (hack/delist)</option><option value="makro">makro ≤4 jam</option></select></label>
+    <button id="vNewsBtn" style="align-self:flex-end">Cek berita</button>
     <label>Sinyal<select id="vSinyal"><option value="none">tidak ada</option><option value="long">Long</option><option value="short">Short</option></select></label>
   </div>
   <div class="vbar">
@@ -80,6 +81,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
     <span id="vLogN" style="color:var(--mut);font-size:12px"></span>
     <span class="tag" id="vTag"></span>
   </div>
+  <div id="vNews" class="vf" style="display:none;margin-top:10px;flex-direction:column;align-items:stretch;gap:4px;font-size:12px"></div>
   <pre id="vOut">Menunggu data…</pre>
 
   <h2>Chart</h2>
@@ -205,7 +207,7 @@ async function load(){
   if(kb){sB.setData(kb.map(x=>({time:x.t,open:x.o,high:x.h,low:x.l,close:x.c})));const cb=kb.map(x=>x.c),tb=kb.map(x=>x.t);for(const n of [7,25,99])sBma[n].setData(ws(tb,sma(cb,n)));if(reset)cB.timeScale().setVisibleLogicalRange({from:kb.length-90,to:kb.length+3});}
   if(D.prem)lastNextFund=+D.prem.nextFundingTime;
   summarize(s,{k1,k4,k15,prem:D.prem,fund,oi,top,glb,tk,kb});
-  LAST={s,k1,k4,k15,prem:D.prem,fund,oi,kb,kb1:D.btc1d?kl(D.btc1d):null};renderVerdict();
+  LAST={s,k1,k4,k15,prem:D.prem,fund,oi,kb,kb1:D.btc1d?kl(D.btc1d):null};renderVerdict();if(!DEMO)cekBerita(false);
 }
 
 // ---------- ringkasan ----------
@@ -536,8 +538,32 @@ function initVerdictUI(){
   document.getElementById('vCopyK').onclick=e=>{if(LASTV&&LASTV.kalk)copyText(LASTV.kalk,e.target);};
   document.getElementById('vLog').onclick=logVerdict;
   document.getElementById('vExp').onclick=exportLog;
+  document.getElementById('vNewsBtn').onclick=()=>cekBerita(true);
   let a=[];try{a=JSON.parse(localStorage.getItem('fd_log')||'[]');}catch(e){}
   document.getElementById('vLogN').textContent=a.length+' tercatat';
+}
+
+// ---------- KURIR BERITA ----------
+const KURIR='https://fd-kurir.imagiestudio.workers.dev';
+let newsFor=null;
+async function cekBerita(force){
+  const sym=(LAST&&LAST.s)||document.getElementById('sym').value.trim().toUpperCase();if(!sym)return;
+  const coin=sym.replace(/USDT$/,'');if(!force&&newsFor===coin)return;newsFor=coin;
+  const box=document.getElementById('vNews'),btn=document.getElementById('vNewsBtn');
+  box.style.display='flex';box.innerHTML='<span style="color:var(--mut)">Mengecek berita '+coin+'…</span>';btn.disabled=true;
+  try{
+    const j=await fetch(KURIR+'/cek?coin='+coin).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});
+    const map={aman:'aman',long:'long',short:'short',veto:'veto',makro:'makro',cek:'none'};
+    document.getElementById('vBerita').value=map[j.status]||'none';
+    const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    const tagc={veto:'s',short:'s',long:'b'};
+    box.innerHTML=`<div><b>Usulan berita: ${esc(j.status)}</b> <span style="color:var(--mut)">· ${esc(j.reason)} · ${esc(j.waktu)}</span></div>`+
+      (j.items.length?j.items.map(i=>`<div>• <a href="${esc(i.link)}" target="_blank" rel="noopener" style="color:var(--txt)">${esc(i.t)}</a> <span class="${tagc[i.tag]||'n'}">${i.tag?'['+esc(i.tag)+']':''}</span> <span style="color:var(--mut)">${esc(i.src)} · ${esc(i.ago)}</span></div>`).join(''):'<div style="color:var(--mut)">Tidak ada berita koin ini 48 jam terakhir.</div>')+
+      `<div style="color:var(--mut)">📅 Makro 48 jam: ${j.macro.length?j.macro.map(m=>esc(m.t)+' '+esc(m.wib)).join(' · '):'tidak ada (CPI/NFP belum tercakup, cek manual)'}</div>`+
+      `<div style="color:var(--mut)">Keyword cuma usulan. Judul tanpa kata kunci (mis. narasi/rally) tetap dinilai sendiri.</div>`;
+    renderVerdict();
+  }catch(e){box.innerHTML='<span class="s">Kurir berita gagal ('+e.message+'). Isi Berita manual.</span>';newsFor=null;}
+  btn.disabled=false;
 }
 // ===================== END ENGINE =====================
 
