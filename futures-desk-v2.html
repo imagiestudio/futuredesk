@@ -65,6 +65,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
   <h2>Verdict otomatis <span class="trial">TRIAL</span></h2>
   <div class="vf" id="vForm">
     <label>Saldo USDT<input id="vSaldo" inputmode="decimal" placeholder="120"></label>
+    <label style="flex-basis:100%">Tempel heatmap (dari Gem)<input id="vHMPaste" placeholder="HEATMAP · harga 0.1035 · atas 0.1111 besar · bawah 0.0950 sedang" style="width:100%;max-width:620px;text-transform:none"></label>
     <label>Kolam atas (harga)<input id="vHU" inputmode="decimal" placeholder="opsional"></label>
     <label>Besar<select id="vHUs"><option value="1">kecil</option><option value="2" selected>sedang</option><option value="3">besar</option></select></label>
     <label>Kolam bawah (harga)<input id="vHD" inputmode="decimal" placeholder="opsional"></label>
@@ -539,6 +540,7 @@ function initVerdictUI(){
   document.getElementById('vLog').onclick=logVerdict;
   document.getElementById('vExp').onclick=exportLog;
   document.getElementById('vNewsBtn').onclick=()=>cekBerita(true);
+  document.getElementById('vHMPaste').addEventListener('input',applyHeatmapPaste);
   let a=[];try{a=JSON.parse(localStorage.getItem('fd_log')||'[]');}catch(e){}
   document.getElementById('vLogN').textContent=a.length+' tercatat';
 }
@@ -564,6 +566,27 @@ async function cekBerita(force){
     renderVerdict();
   }catch(e){box.innerHTML='<span class="s">Kurir berita gagal ('+e.message+'). Isi Berita manual.</span>';newsFor=null;}
   btn.disabled=false;
+}
+
+// ---------- TEMPEL HEATMAP (format Gem) ----------
+function parseHeatmap(t){
+  const num=x=>{x=String(x);x=/,\d{3}(?!\d)/.test(x)?x.replace(/,/g,''):x.replace(',','.');return parseFloat(x);};
+  const sz={kecil:1,sedang:2,besar:3};const out={};
+  const a=t.match(/atas\s*[:\s]\s*([\d.,]+)\s*(besar|sedang|kecil)?/i),b=t.match(/bawah\s*[:\s]\s*([\d.,]+)\s*(besar|sedang|kecil)?/i);
+  if(a){out.hU=num(a[1]);out.hUs=sz[(a[2]||'sedang').toLowerCase()];}
+  if(/atas\s*[:\s]\s*-/i.test(t))out.hU='';
+  if(b){out.hD=num(b[1]);out.hDs=sz[(b[2]||'sedang').toLowerCase()];}
+  if(/bawah\s*[:\s]\s*-/i.test(t))out.hD='';
+  out.warn=/range bukan 1 week/i.test(t);
+  return out;
+}
+function applyHeatmapPaste(){
+  const el=document.getElementById('vHMPaste'),t=el.value.trim();if(!t)return;
+  const p=parseHeatmap(t);const g=id=>document.getElementById(id);
+  if('hU' in p){g('vHU').value=p.hU===''?'':p.hU;if(p.hUs)g('vHUs').value=p.hUs;}
+  if('hD' in p){g('vHD').value=p.hD===''?'':p.hD;if(p.hDs)g('vHDs').value=p.hDs;}
+  el.style.borderColor=('hU' in p||'hD' in p)?(p.warn?'var(--acc)':'var(--up)'):'var(--dn)';
+  renderVerdict();
 }
 // ===================== END ENGINE =====================
 
