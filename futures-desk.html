@@ -17,6 +17,10 @@ button:hover{border-color:#3a414b}button.pri{background:var(--acc);color:#111;bo
 .chip{padding:5px 9px;font-size:12px;color:var(--mut)}
 label.auto{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12px}
 .sp{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:6px 11px;font-size:12px;color:var(--mut)}
+.seg button.on{background:#232a33;color:var(--txt);font-weight:600}
+a.btn{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:7px 12px;text-decoration:none}
 .clock{font-variant-numeric:tabular-nums;color:var(--mut);font-size:12px;text-align:right}.clock b{color:var(--acc);font-weight:600}
 main{padding:16px 20px 40px;max-width:1700px;margin:0 auto}
 .err{display:none;background:#2a1215;border:1px solid #5c1d24;color:#ffb3bb;padding:10px 14px;border-radius:8px;margin-bottom:14px}
@@ -44,9 +48,11 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
   <div class="brand">Futures <b>Desk</b></div>
   <input id="sym" value="BTCUSDT" spellcheck="false">
   <button class="pri" id="go">Muat</button>
+  <span class="seg" id="mode"><button data-m="swing">🌊 SWING</button><button data-m="scalp">⚡ SCALP</button></span>
   <span id="chips"></span>
   <label class="auto"><input type="checkbox" id="auto" checked style="width:auto"> Auto 60 dtk</label>
   <div class="sp"></div>
+  <a class="btn" href="radar.html">Radar →</a>
   <div class="clock" id="clock"></div>
 </header>
 <main>
@@ -58,12 +64,12 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 
   <h2>Chart</h2>
   <div class="grid3">
-    <div class="pn" id="p1d"><div class="hd"><b>1D</b><span>MA 7/25/99 · Supertrend(10,3) · VOL · Stoch RSI</span></div><div class="main"></div><div class="sub"></div></div>
-    <div class="pn" id="p4h"><div class="hd"><b>4H</b><span>MA 7/25/99 · VOL · RSI 6/12/24</span></div><div class="main"></div><div class="sub"></div></div>
-    <div class="pn" id="p15"><div class="hd"><b>15m</b><span>MA 7/25/99 · VOL · Stoch RSI 14,14,3,3</span></div><div class="main"></div><div class="sub"></div></div>
+    <div class="pn" id="p1d"><div class="hd"><b class="tfl">1D</b><span>MA 7/25/99 · Supertrend(10,3) · VOL · Stoch RSI</span></div><div class="main"></div><div class="sub"></div></div>
+    <div class="pn" id="p4h"><div class="hd"><b class="tfl">4H</b><span>MA 7/25/99 · VOL · RSI 6/12/24</span></div><div class="main"></div><div class="sub"></div></div>
+    <div class="pn" id="p15"><div class="hd"><b class="tfl">15m</b><span>MA 7/25/99 · VOL · Stoch RSI 14,14,3,3</span></div><div class="main"></div><div class="sub"></div></div>
   </div>
 
-  <h2>Derivatif · 4H · 7 hari</h2>
+  <h2 id="hDer">Derivatif · 4H · 7 hari</h2>
   <div class="grid4">
     <div class="pn"><div class="hd"><b>Open Interest</b><span>USD</span></div><div class="mini" id="cOI"></div></div>
     <div class="pn"><div class="hd"><b>Funding rate</b><span>% per 8 jam · 30 hari</span></div><div class="mini" id="cFund"></div></div>
@@ -71,7 +77,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
     <div class="pn"><div class="hd"><b>Taker buy/sell</b><span>rasio − 1 · hijau = beli agresif</span></div><div class="mini" id="cTk"></div></div>
   </div>
 
-  <h2>Konteks BTC · 4H</h2>
+  <h2 id="hBtc">Konteks BTC · 4H</h2>
   <div class="pn"><div class="hd"><b>BTCUSDT</b><span>MA 7/25/99</span></div><div class="btc" id="cBtc"></div></div>
 </main>
 
@@ -88,6 +94,17 @@ const $=s=>document.querySelector(s);
 const DEMO=/demo/.test(location.search);
 const API='https://fapi.binance.com';
 const H4=4*3600e3,TZ=7*3600;
+const IV={'5m':3e5,'15m':9e5,'1h':36e5,'4h':H4,'1d':864e5};
+const NM={'5m':'5m','15m':'15m','1h':'1H','4h':'4H','1d':'1D'};
+// Mode: SWING = 1D·4H·15m (derivatif 4H, BTC 4H) · SCALP = 1H·15m·5m (konteks 4H, derivatif 1J, BTC 1H, sesi)
+const MODES={
+  swing:{lab:'SWING',tf:['1d','4h','15m'],dp:'4h',dl:42,dn:6,btc:'4h',main:'4h',der:'Derivatif · 4H · 7 hari'},
+  scalp:{lab:'SCALP',tf:['1h','15m','5m'],dp:'1h',dl:48,dn:4,btc:'1h',main:'15m',der:'Derivatif · 1 jam · 2 hari'}};
+const SES={asia:{n:'Asia',lab:'Asia 09:00–15:00 WIB',h:[9,15]},eu:{n:'EU/US',lab:'EU/US 15:00–23:00 WIB',h:[15,23]}};
+const wibHour=ms=>new Date(ms+TZ*1e3).getUTCHours();
+function sesNow(now){const h=wibHour(now);if(h>=9&&h<15)return'asia';if(h>=15&&h<23)return'eu';return null;}
+function sesEnd(k,now){const d=new Date(now+TZ*1e3);d.setUTCHours(SES[k].h[1],0,0,0);return d.getTime()-TZ*1e3;}
+let MODE='swing';
 const C={grid:'#1b2027',txt:'#8b949e',up:'#2ebd85',dn:'#f6465d',ma7:'#f0b90b',ma25:'#e056fd',ma99:'#4aa3ff'};
 let DEC=2,curSym=null,lastNextFund=null;
 
@@ -149,36 +166,39 @@ const lastClosed=k=>k[k.length-1].ct<Date.now()?k.length-1:k.length-2;
 
 async function load(){
   const s=$('#sym').value.trim().toUpperCase();if(!s)return;
-  const reset=s!==curSym;curSym=s;
-  try{history.replaceState(null,'','?s='+s+(DEMO?'&demo':''));localStorage.setItem('fd_sym',s);}catch(e){}
-  const q=`symbol=${s}`;
+  const M=MODES[MODE];
+  const key=s+'|'+MODE;const reset=key!==curSym;curSym=key;
+  try{history.replaceState(null,'','?s='+s+'&m='+MODE+(DEMO?'&demo':''));localStorage.setItem('fd_sym',s);localStorage.setItem('fd_mode',MODE);}catch(e){}
+  const q=`symbol=${s}`,[tA,tB,tC]=M.tf;
   const req={
-    k1:`/fapi/v1/klines?${q}&interval=1d&limit=300`,k4:`/fapi/v1/klines?${q}&interval=4h&limit=300`,k15:`/fapi/v1/klines?${q}&interval=15m&limit=300`,
+    kA:`/fapi/v1/klines?${q}&interval=${tA}&limit=300`,kB:`/fapi/v1/klines?${q}&interval=${tB}&limit=300`,kC:`/fapi/v1/klines?${q}&interval=${tC}&limit=300`,
     prem:`/fapi/v1/premiumIndex?${q}`,fund:`/fapi/v1/fundingRate?${q}&limit=90`,
-    oi:`/futures/data/openInterestHist?${q}&period=4h&limit=42`,top:`/futures/data/topLongShortPositionRatio?${q}&period=4h&limit=42`,
-    glb:`/futures/data/globalLongShortAccountRatio?${q}&period=4h&limit=42`,tk:`/futures/data/takerlongshortRatio?${q}&period=4h&limit=42`,
-    btc:`/fapi/v1/klines?symbol=BTCUSDT&interval=4h&limit=200`};
+    oi:`/futures/data/openInterestHist?${q}&period=${M.dp}&limit=${M.dl}`,top:`/futures/data/topLongShortPositionRatio?${q}&period=${M.dp}&limit=${M.dl}`,
+    glb:`/futures/data/globalLongShortAccountRatio?${q}&period=${M.dp}&limit=${M.dl}`,tk:`/futures/data/takerlongshortRatio?${q}&period=${M.dp}&limit=${M.dl}`,
+    btc:`/fapi/v1/klines?symbol=BTCUSDT&interval=${M.btc}&limit=200`};
+  if(MODE==='scalp')req.k4c=`/fapi/v1/klines?${q}&interval=4h&limit=120`;
   const keys=Object.keys(req);const res=await Promise.allSettled(keys.map(k=>j(req[k])));
   const D={},fail=[];keys.forEach((k,i)=>{if(res[i].status==='fulfilled')D[k]=res[i].value;else fail.push(k+' ('+res[i].reason.message+')');});
   const err=$('#err');
-  if(!D.k4){err.style.display='block';err.innerHTML=`<b>Gagal ambil data ${s}.</b> Cek simbol (contoh: SOLUSDT) dan koneksi. Kalau Binance gak kebuka: Chrome → Settings → Security → Use secure DNS → Cloudflare.<br><small>${fail.join(' · ')}</small>`;$('#sum').textContent='Data tidak tersedia.';return;}
+  if(!D.kB){err.style.display='block';err.innerHTML=`<b>Gagal ambil data ${s}.</b> Cek simbol (contoh: SOLUSDT) dan koneksi. Kalau Binance gak kebuka: Chrome → Settings → Security → Use secure DNS → Cloudflare.<br><small>${fail.join(' · ')}</small>`;$('#sum').textContent='Data tidak tersedia.';return;}
   err.style.display=fail.length?'block':'none';err.innerHTML=fail.length?'Sebagian data gagal (bagian ini dilewati): '+fail.join(' · '):'';
-  const k1=D.k1?kl(D.k1):null,k4=kl(D.k4),k15=D.k15?kl(D.k15):null;
-  DEC=decFor(k4[k4.length-1].c);
-  if(k1)fillPanel(P1,k1,reset);fillPanel(P4,k4,reset);if(k15)fillPanel(P15,k15,reset);
-  const oi=D.oi?D.oi.map(x=>({t:Math.floor(x.timestamp/1e3)+TZ,v:+x.sumOpenInterestValue})):null;
+  const kA=D.kA?kl(D.kA):null,kB=kl(D.kB),kC=D.kC?kl(D.kC):null,k4c=D.k4c?kl(D.k4c):null;
+  DEC=decFor(kB[kB.length-1].c);
+  if(kA)fillPanel(P1,kA,reset);fillPanel(P4,kB,reset);if(kC)fillPanel(P15,kC,reset);
+  const ts=x=>Math.floor(x/1e3)+TZ;
+  const oi=D.oi?D.oi.map(x=>({t:ts(x.timestamp),v:+x.sumOpenInterestValue})):null;
   if(oi){sOI.setData(oi.map(x=>({time:x.t,value:x.v})));cOI.timeScale().fitContent();}
-  const fund=D.fund?D.fund.map(x=>({t:Math.floor(x.fundingTime/1e3)+TZ,v:+x.fundingRate})):null;
+  const fund=D.fund?D.fund.map(x=>({t:ts(x.fundingTime),v:+x.fundingRate})):null;
   if(fund){sF.setData(fund.map(x=>({time:x.t,value:x.v*100,color:x.v>=0?C.up:C.dn})));cF.timeScale().fitContent();}
-  const top=D.top?D.top.map(x=>({t:Math.floor(x.timestamp/1e3)+TZ,v:+x.longShortRatio})):null;
-  const glb=D.glb?D.glb.map(x=>({t:Math.floor(x.timestamp/1e3)+TZ,v:+x.longShortRatio})):null;
+  const top=D.top?D.top.map(x=>({t:ts(x.timestamp),v:+x.longShortRatio})):null;
+  const glb=D.glb?D.glb.map(x=>({t:ts(x.timestamp),v:+x.longShortRatio})):null;
   if(top)sTop.setData(top.map(x=>({time:x.t,value:x.v})));if(glb)sGlb.setData(glb.map(x=>({time:x.t,value:x.v})));if(top||glb)cLS.timeScale().fitContent();
-  const tk=D.tk?D.tk.map(x=>({t:Math.floor(x.timestamp/1e3)+TZ,v:+x.buySellRatio})):null;
+  const tk=D.tk?D.tk.map(x=>({t:ts(x.timestamp),v:+x.buySellRatio})):null;
   if(tk){sTk.setData(tk.map(x=>({time:x.t,value:x.v-1,color:x.v>=1?C.up:C.dn})));cTk.timeScale().fitContent();}
   const kb=D.btc?kl(D.btc):null;
   if(kb){sB.setData(kb.map(x=>({time:x.t,open:x.o,high:x.h,low:x.l,close:x.c})));const cb=kb.map(x=>x.c),tb=kb.map(x=>x.t);for(const n of [7,25,99])sBma[n].setData(ws(tb,sma(cb,n)));if(reset)cB.timeScale().setVisibleLogicalRange({from:kb.length-90,to:kb.length+3});}
   if(D.prem)lastNextFund=+D.prem.nextFundingTime;
-  summarize(s,{k1,k4,k15,prem:D.prem,fund,oi,top,glb,tk,kb});
+  summarize(s,{kA,kB,kC,k4c,prem:D.prem,fund,oi,top,glb,tk,kb});
 }
 
 // ---------- ringkasan ----------
@@ -186,53 +206,78 @@ function maInfo(k,i){const c=k.map(x=>x.c);const m={7:sma(c,7)[i],25:sma(c,25)[i
   const pos=[7,25,99].map(n=>m[n]==null?'':(p>m[n]?'>':'<')+'MA'+n).join(' ');
   let stack='campur',tone='n';if(m[7]>m[25]&&m[25]>m[99]){stack='bullish 7>25>99';tone='b';}else if(m[7]<m[25]&&m[25]<m[99]){stack='bearish 7<25<99';tone='s';}
   return{m,pos,stack,tone};}
-function summarize(s,{k1,k4,k15,prem,fund,oi,top,glb,tk,kb}){
+function atrPct(k,n=14){const i=lastClosed(k);const tr=k.map((x,j)=>j===0?x.h-x.l:Math.max(x.h-x.l,Math.abs(x.h-k[j-1].c),Math.abs(x.l-k[j-1].c)));const a=rma(tr,n)[i];return a!=null?a/k[i].c:null;}
+function summarize(s,{kA,kB,kC,k4c,prem,fund,oi,top,glb,tk,kb}){
+  const M=MODES[MODE],[tA,tB,tC]=M.tf,[nA,nB,nC]=M.tf.map(t=>NM[t]),nD=NM[M.dp];
   const now=Date.now(),L=[],cards=[];const add=(t,v,l,tone)=>cards.push({t,v,l,tone});
-  const mark=prem?+prem.markPrice:k4[k4.length-1].c;
+  const mark=prem?+prem.markPrice:kB[kB.length-1].c;
   L.push(`SNAPSHOT ${s} · ${wibFull(now)}`);
+  L.push(`MODE: ${M.lab} (${nA} · ${nB} · ${nC})${MODE==='scalp'?' · konteks 4H':''}`);
   L.push(`Harga mark: ${fp(mark)}`);
-  if(k1){const i=lastClosed(k1),mi=maInfo(k1,i),st=supertrend(k1.map(x=>x.h),k1.map(x=>x.l),k1.map(x=>x.c));const sd=st.dir[i];
-    L.push(`\n[1D] close terakhir ${fp(k1[i].c)} (${pct(k1[i].c/k1[i-1].c-1)}) · MA7 ${fp(mi.m[7])} · MA25 ${fp(mi.m[25])} · MA99 ${fp(mi.m[99])}`);
+  if(MODE==='scalp'&&kA){
+    const ses=sesNow(now),h1=kA.filter(x=>x.ct<now),win=h1.filter(x=>x.ot>=now-72*3600e3);
+    const rng=k=>{const b=win.filter(x=>{const h=wibHour(x.ot);return h>=SES[k].h[0]&&h<SES[k].h[1];});return b.length>=6?b.reduce((a,x)=>a+(x.h-x.l)/x.o,0)/b.length:null;};
+    const ra=rng('asia'),re=rng('eu'),a15=kB?atrPct(kB):null;
+    const lv=h1[h1.length-1],pv=h1.slice(-25,-1),vavg=pv.reduce((a,x)=>a+x.v,0)/Math.max(pv.length,1);
+    const n15=Math.ceil(now/9e5)*9e5,n1h=Math.ceil(now/36e5)*36e5;
+    L.push(`\n[SESI] ${ses?`${SES[ses].lab} berjalan · sisa ${dur(sesEnd(ses,now)-now)}`:'di luar jam aktif (09:00–23:00 WIB) → SCALP tidak disarankan'}`);
+    L.push(`     gerak rata2 per jam (3 hari): Asia ±${nf((ra??NaN)*100,2)}% · EU/US ±${nf((re??NaN)*100,2)}% · ATR 15m ±${nf((a15??NaN)*100,2)}% · vol 1J terakhir ${nf(lv.v/vavg,2)}x rata2 24J`);
+    L.push(`     time-stop kalau buka sekarang: ${wib(now+45*6e4)}–${wib(now+60*6e4)} WIB · close 15m berikutnya ${wib(n15)} · close 1J ${wib(n1h)}`);
+    const rs=ses==='asia'?ra:re;add('Sesi',ses?SES[ses].n:'Tutup',ses?`gerak ±${nf((rs??NaN)*100,2)}%/jam · sisa ${dur(sesEnd(ses,now)-now)}`:'di luar 09:00–23:00',ses?'b':'s');
+    if(k4c){const i=lastClosed(k4c),mi=maInfo(k4c,i),r=rsi(k4c.map(x=>x.c),12)[i];
+      L.push(`\n[4H konteks] close ${fp(k4c[i].c)} · posisi: ${mi.pos} · susunan: ${mi.stack} · RSI12 ${nf(r,1)}`);
+      add('Konteks 4H',mi.stack.split(' ')[0],mi.pos+' · RSI '+nf(r,0),mi.tone);}
+  }
+  if(kA){const i=lastClosed(kA),mi=maInfo(kA,i),st=supertrend(kA.map(x=>x.h),kA.map(x=>x.l),kA.map(x=>x.c));const sd=st.dir[i];
+    L.push(`\n[${nA}] close terakhir ${fp(kA[i].c)} (${pct(kA[i].c/kA[i-1].c-1)}) · MA7 ${fp(mi.m[7])} · MA25 ${fp(mi.m[25])} · MA99 ${fp(mi.m[99])}`);
     L.push(`     posisi: ${mi.pos} · susunan MA: ${mi.stack} · Supertrend: ${sd===1?'NAIK (hijau)':'TURUN (merah)'} di ${fp(st.line[i])}`);
-    {const so=stochRsi(k1.map(x=>x.c));L.push(`     Stoch RSI 1D K ${nf(so.k[i],1)} / D ${nf(so.d[i],1)}`);}
-    add('Tren 1D',sd===1?'Supertrend naik':'Supertrend turun',mi.stack+' · '+mi.pos,sd===1?'b':'s');}
-  {const i=lastClosed(k4),mi=maInfo(k4,i),c4=k4.map(x=>x.c),r6=rsi(c4,6),r=rsi(c4,12),r24=rsi(c4,24),v=k4.map(x=>x.v),va=sma(v,20)[i],nx=Math.ceil(now/H4)*H4;
-    L.push(`\n[4H] close terakhir ${fp(k4[i].c)} jam ${wib(k4[i].ct+1)} WIB (${pct(k4[i].c/k4[i-1].c-1)}) · RSI 6/12/24 ${nf(r6[i],1)} / ${nf(r[i],1)} / ${nf(r24[i],1)} · vol ${nf(v[i]/va,2)}x rata2 20`);
+    {const so=stochRsi(kA.map(x=>x.c));L.push(`     Stoch RSI ${nA} K ${nf(so.k[i],1)} / D ${nf(so.d[i],1)}`);}
+    add('Tren '+nA,sd===1?'Supertrend naik':'Supertrend turun',mi.stack+' · '+mi.pos,sd===1?'b':'s');}
+  {const i=lastClosed(kB),mi=maInfo(kB,i),cB_=kB.map(x=>x.c),r6=rsi(cB_,6),r=rsi(cB_,12),r24=rsi(cB_,24),v=kB.map(x=>x.v),va=sma(v,20)[i],iv=IV[tB],nx=Math.ceil(now/iv)*iv;
+    L.push(`\n[${nB}] close terakhir ${fp(kB[i].c)} jam ${wib(kB[i].ct+1)} WIB (${pct(kB[i].c/kB[i-1].c-1)}) · RSI 6/12/24 ${nf(r6[i],1)} / ${nf(r[i],1)} / ${nf(r24[i],1)} · vol ${nf(v[i]/va,2)}x rata2 20`);
     L.push(`     MA7 ${fp(mi.m[7])} · MA25 ${fp(mi.m[25])} · MA99 ${fp(mi.m[99])} · posisi: ${mi.pos} · susunan: ${mi.stack}`);
-    L.push(`     batang berjalan: ${fp(k4[k4.length-1].c)} · close berikutnya ${wib(nx)} WIB (${dur(nx-now)} lagi)`);
-    const rv=r[i];add('RSI 4H (6/12/24)',`${nf(r6[i],0)} / ${nf(rv,0)} / ${nf(r24[i],0)}`,rv>=70?'overbought':rv<=30?'oversold':rv>=50?'di atas 50':'di bawah 50',rv>30&&rv<70?(rv>=50?'b':'s'):'n');
-    add('MA 4H',mi.stack.split(' ')[0],mi.pos,mi.tone);}
-  if(k15){const i=lastClosed(k15),st=stochRsi(k15.map(x=>x.c)),K=st.k[i],Dv=st.d[i],pK=st.k[i-1],pD=st.d[i-1];
+    L.push(`     batang berjalan: ${fp(kB[kB.length-1].c)} · close berikutnya ${wib(nx)} WIB (${dur(nx-now)} lagi)`);
+    const rv=r[i];add(`RSI ${nB} (6/12/24)`,`${nf(r6[i],0)} / ${nf(rv,0)} / ${nf(r24[i],0)}`,rv>=70?'overbought':rv<=30?'oversold':rv>=50?'di atas 50':'di bawah 50',rv>30&&rv<70?(rv>=50?'b':'s'):'n');
+    add('MA '+nB,mi.stack.split(' ')[0],mi.pos,mi.tone);}
+  if(kC){const i=lastClosed(kC),st=stochRsi(kC.map(x=>x.c)),K=st.k[i],Dv=st.d[i],pK=st.k[i-1],pD=st.d[i-1];
     let cr='tidak cross';if(pK!=null&&pD!=null){if(pK<=pD&&K>Dv)cr='cross UP';else if(pK>=pD&&K<Dv)cr='cross DOWN';}
     const zone=K<=20?'oversold':K>=80?'overbought':'tengah';
-    L.push(`\n[15m] Stoch RSI K ${nf(K,1)} / D ${nf(Dv,1)} · ${zone} · ${cr} (batang close terakhir)`);
-    add('Stoch 15m',`${nf(K,0)} / ${nf(Dv,0)}`,zone+' · '+cr,cr==='cross UP'?'b':cr==='cross DOWN'?'s':'n');}
-  if(oi&&oi.length>=7){const n=oi.length,d4=oi[n-1].v/oi[n-2].v-1,d24=oi[n-1].v/oi[n-7].v-1;const i=lastClosed(k4),pc=k4[i].c/k4[i-6].c-1;
-    const T=.01;let reg='netral (perubahan kecil)',tone='n';
-    if(pc>T&&d24>T){reg='harga naik + OI naik → long baru masuk, naiknya berbahan bakar';tone='b';}
-    else if(pc>T&&d24<-T){reg='harga naik + OI turun → short covering, naiknya rapuh';tone='n';}
-    else if(pc<-T&&d24>T){reg='harga turun + OI naik → short baru masuk, turunnya berbahan bakar';tone='s';}
-    else if(pc<-T&&d24<-T){reg='harga turun + OI turun → long flush, bersih-bersih';tone='n';}
-    L.push(`\n[OI] ${usd(oi[n-1].v)} · Δ4H ${pct(d4)} · Δ24H ${pct(d24)} · harga Δ24H ${pct(pc)}`);
+    L.push(`\n[${nC}] Stoch RSI K ${nf(K,1)} / D ${nf(Dv,1)} · ${zone} · ${cr} (batang close terakhir)`);
+    add('Stoch '+nC,`${nf(K,0)} / ${nf(Dv,0)}`,zone+' · '+cr,cr==='cross UP'?'b':cr==='cross DOWN'?'s':'n');}
+  if(MODE==='swing'&&kA){
+    const iA=lastClosed(kA),iB=lastClosed(kB),mA=maInfo(kA,iA),mB=maInfo(kB,iB),stA=supertrend(kA.map(x=>x.h),kA.map(x=>x.l),kA.map(x=>x.c)).dir[iA];
+    const bull=mB.tone==='b',bear=mB.tone==='s';let tf='lemah: 1D dan 4H belum searah → cek mode SCALP atau tunggu',tone='n';
+    if(bull&&mA.tone==='b'&&stA===1||bear&&mA.tone==='s'&&stA===-1){tf=`SWING 1D (tahan 2–7 hari) · ${bull?'Long':'Short'}`;tone=bull?'b':'s';}
+    else if(bull&&(mA.tone==='b'||stA===1&&kA[iA].c>mA.m[25])||bear&&(mA.tone==='s'||stA===-1&&kA[iA].c<mA.m[25])){tf=`SWING 4H (tahan ±4 jam–2 hari) · ${bull?'Long':'Short'}`;tone=bull?'b':'s';}
+    L.push(`\n[SWING TF] ${tf} · ATR 4H ±${nf((atrPct(kB)??NaN)*100,2)}% · ATR 1D ±${nf((atrPct(kA)??NaN)*100,2)}%`);
+    add('Swing TF',tf.split(' (')[0].replace(/^lemah.*/,'Lemah'),tf.includes('(')?tf.slice(tf.indexOf('(')+1,tf.indexOf(')')):'1D & 4H belum searah',tone);}
+  const kD=MODE==='scalp'?kA:kB;
+  if(oi&&oi.length>M.dn&&kD){const n=oi.length,d1=oi[n-1].v/oi[n-2].v-1,dN=oi[n-1].v/oi[n-1-M.dn].v-1;const i=lastClosed(kD),pc=kD[i].c/kD[i-M.dn].c-1;
+    const span=MODE==='scalp'?'4J':'24H',T=MODE==='scalp'?.005:.01;let reg='netral (perubahan kecil)',tone='n';
+    if(pc>T&&dN>T){reg='harga naik + OI naik → long baru masuk, naiknya berbahan bakar';tone='b';}
+    else if(pc>T&&dN<-T){reg='harga naik + OI turun → short covering, naiknya rapuh';tone='n';}
+    else if(pc<-T&&dN>T){reg='harga turun + OI naik → short baru masuk, turunnya berbahan bakar';tone='s';}
+    else if(pc<-T&&dN<-T){reg='harga turun + OI turun → long flush, bersih-bersih';tone='n';}
+    L.push(`\n[OI] ${usd(oi[n-1].v)} · Δ${nD} ${pct(d1)} · Δ${span} ${pct(dN)} · harga Δ${span} ${pct(pc)}`);
     L.push(`     rezim: ${reg}`);
-    add('Open Interest',usd(oi[n-1].v)+' ('+pct(d24)+')',reg.split('→')[1]?.trim()||reg,tone);}
+    add('Open Interest',usd(oi[n-1].v)+' ('+pct(dN)+')',reg.split('→')[1]?.trim()||reg,tone);}
   if(fund&&fund.length>10){const vals=fund.map(x=>x.v),mean=vals.reduce((a,b)=>a+b,0)/vals.length,sd=Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/vals.length);
     const cur=prem?+prem.lastFundingRate:vals[vals.length-1],z=sd>0?(cur-mean)/sd:0;
     let lab='normal',tone='n';if(z>=3){lab='EKSTREM positif → long kepenuhan, rawan diburu';tone='s';}else if(z>=2){lab='tinggi → long mulai rame';tone='s';}else if(z<=-3){lab='EKSTREM negatif → short kepenuhan, rawan squeeze';tone='b';}else if(z<=-2){lab='rendah → short mulai rame';tone='b';}
     L.push(`\n[Funding] sekarang ${pct(cur,4)} · rata2 30 hari ${pct(mean,4)} · z ${nf(z,1)} → ${lab}${lastNextFund?' · funding berikutnya '+wib(lastNextFund)+' WIB':''}`);
     add('Funding',pct(cur,4),'z '+nf(z,1)+' · '+lab.split('→')[0].trim(),tone);}
-  if(top&&top.length>=7){const n=top.length,tv=top[n-1].v,t24=top[n-7].v;let lab='seimbang',tone='n';if(tv>=2.5){lab='long numpuk (kontrarian: rawan turun)';tone='s';}else if(tv<=0.6){lab='short numpuk (rawan squeeze)';tone='b';}
+  if(top&&top.length>M.dn){const n=top.length,tv=top[n-1].v,tP=top[n-1-M.dn].v;let lab='seimbang',tone='n';if(tv>=2.5){lab='long numpuk (kontrarian: rawan turun)';tone='s';}else if(tv<=0.6){lab='short numpuk (rawan squeeze)';tone='b';}
     const gv=glb?glb[glb.length-1].v:null;
     if(gv!=null&&tv<1&&gv>=1.3){lab='top trader short, retail long → beda arah';tone='s';}
     else if(gv!=null&&tv>1&&gv<=0.8){lab='top trader long, retail short → beda arah';tone='b';}
-    L.push(`\n[L/S] top trader posisi ${nf(tv,2)} (24H lalu ${nf(t24,2)})${glb?` · global akun ${nf(glb[glb.length-1].v,2)}`:''} → ${lab}`);
+    L.push(`\n[L/S] top trader posisi ${nf(tv,2)} (${MODE==='scalp'?'4J':'24H'} lalu ${nf(tP,2)})${glb?` · global akun ${nf(glb[glb.length-1].v,2)}`:''} → ${lab}`);
     add('L/S top trader',nf(tv,2),lab,tone);}
-  if(tk&&tk.length>=6){const n=tk.length,last=tk[n-1].v,avg=tk.slice(-6).reduce((a,b)=>a+b.v,0)/6;let lab='seimbang',tone='n';if(avg>=1.1){lab='pembeli agresif dominan';tone='b';}else if(avg<=0.9){lab='penjual agresif dominan';tone='s';}
-    L.push(`\n[Taker] buy/sell 4H terakhir ${nf(last,2)} · rata2 24H ${nf(avg,2)} → ${lab}`);
-    add('Taker 24H',nf(avg,2),lab,tone);}
-  if(kb){const i=lastClosed(kb),mi=maInfo(kb,i),r=rsi(kb.map(x=>x.c))[i],d24=kb[i].c/kb[i-6].c-1;
-    L.push(`\n[BTC 4H] close ${nf(kb[i].c,0)} · Δ24H ${pct(d24)} · RSI ${nf(r,1)} · ${mi.pos} · susunan: ${mi.stack}`);
-    add('BTC 4H',nf(kb[i].c,0)+' ('+pct(d24)+')',mi.stack,mi.tone);}
+  if(tk&&tk.length>=M.dn){const n=tk.length,last=tk[n-1].v,avg=tk.slice(-M.dn).reduce((a,b)=>a+b.v,0)/M.dn;let lab='seimbang',tone='n';if(avg>=1.1){lab='pembeli agresif dominan';tone='b';}else if(avg<=0.9){lab='penjual agresif dominan';tone='s';}
+    L.push(`\n[Taker] buy/sell ${nD} terakhir ${nf(last,2)} · rata2 ${MODE==='scalp'?'4J':'24H'} ${nf(avg,2)} → ${lab}`);
+    add('Taker '+(MODE==='scalp'?'4J':'24H'),nf(avg,2),lab,tone);}
+  if(kb){const i=lastClosed(kb),mi=maInfo(kb,i),r=rsi(kb.map(x=>x.c))[i],bn=MODE==='scalp'?4:6,d=kb[i].c/kb[i-bn].c-1,nb=NM[M.btc];
+    L.push(`\n[BTC ${nb}] close ${nf(kb[i].c,0)} · Δ${MODE==='scalp'?'4J':'24H'} ${pct(d)} · RSI ${nf(r,1)} · ${mi.pos} · susunan: ${mi.stack}`);
+    add('BTC '+nb,nf(kb[i].c,0)+' ('+pct(d)+')',mi.stack,mi.tone);}
   L.push(`\nCatatan: label = patokan kasar, bukan sinyal. Heatmap Coinglass dikirim terpisah.`);
   $('#sum').textContent=L.join('\n');
   const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -242,7 +287,7 @@ function summarize(s,{k1,k4,k15,prem,fund,oi,top,glb,tk,kb}){
 // ---------- demo data ----------
 function mock(path){const u=new URL('https://x'+path),p=u.pathname,q=u.searchParams,lim=+q.get('limit')||100,now=Date.now(),btc=(q.get('symbol')||'').startsWith('BTC');
   const walk=(n,start,vol)=>{let v=start;return Array.from({length:n},()=>(v*=1+(Math.random()-.5)*vol));};
-  if(p.endsWith('/klines')){const iv={'1d':864e5,'4h':H4,'15m':9e5}[q.get('interval')];const st=Math.floor(now/iv)*iv-(lim-1)*iv;let pr=btc?51000:0.1;
+  if(p.endsWith('/klines')){const iv=IV[q.get('interval')];const st=Math.floor(now/iv)*iv-(lim-1)*iv;let pr=btc?51000:0.1;
     return Array.from({length:lim},(_,i)=>{const o=pr,c=o*(1+(Math.random()-.5)*.04+.0015*Math.sin(i/15));const h=Math.max(o,c)*(1+Math.random()*.01),l=Math.min(o,c)*(1-Math.random()*.01);pr=c;return[st+i*iv,o,h,l,c,Math.random()*1e6,st+(i+1)*iv-1];});}
   if(p.endsWith('premiumIndex'))return{markPrice:btc?'51000':'0.1',lastFundingRate:'0.00012',nextFundingTime:Math.ceil(now/288e5)*288e5};
   if(p.endsWith('fundingRate'))return walk(lim,1,.6).map((v,i)=>({fundingTime:now-(lim-i)*288e5,fundingRate:(v-1)*.0003+.00005}));
@@ -254,13 +299,22 @@ function mock(path){const u=new URL('https://x'+path),p=u.pathname,q=u.searchPar
 // ---------- UI ----------
 $('#chips').innerHTML=['BTC','ETH','SOL','SUI','XRP'].map(c=>`<button class="chip" data-s="${c}USDT">${c}</button>`).join(' ');
 $('#chips').onclick=e=>{const s=e.target.dataset.s;if(s){$('#sym').value=s;load();}};
+function setMode(m){MODE=MODES[m]?m:'swing';const M=MODES[MODE];
+  [...$('#mode').children].forEach(b=>b.classList.toggle('on',b.dataset.m===MODE));
+  document.querySelectorAll('.pn .tfl').forEach((b,i)=>b.textContent=NM[M.tf[i]]);
+  $('#hDer').textContent=M.der;$('#hBtc').textContent='Konteks BTC · '+NM[M.btc];tick();}
+$('#mode').onclick=e=>{const m=e.target.dataset.m;if(m&&m!==MODE){setMode(m);load();}};
 $('#go').onclick=load;$('#sym').onkeydown=e=>{if(e.key==='Enter')load();};
 $('#copy').onclick=async()=>{const t=$('#sum').textContent;try{await navigator.clipboard.writeText(t);}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();}$('#copy').textContent='Tersalin';setTimeout(()=>$('#copy').textContent='Copy',1500);};
-function tick(){const now=Date.now(),n4=Math.ceil(now/H4)*H4;$('#clock').innerHTML=`${wibFull(now)}<br>Close 4H <b>${wib(n4)}</b> · ${dur(n4-now)} lagi`;}
+function tick(){const now=Date.now();
+  if(MODE==='scalp'){const n=Math.ceil(now/9e5)*9e5,se=sesNow(now);$('#clock').innerHTML=`${wibFull(now)}<br>${se?'Sesi '+SES[se].n+' · ':'Di luar jam aktif · '}Close 15m <b>${wib(n)}</b> · ${dur(n-now)} lagi`;}
+  else{const n4=Math.ceil(now/H4)*H4;$('#clock').innerHTML=`${wibFull(now)}<br>Close 4H <b>${wib(n4)}</b> · ${dur(n4-now)} lagi`;}}
 setInterval(tick,1000);tick();
 setInterval(()=>{if($('#auto').checked)load();},60000);
 const qs=new URLSearchParams(location.search).get('s');let saved=null;try{saved=localStorage.getItem('fd_sym');}catch(e){}
 $('#sym').value=(qs||saved||'BTCUSDT').toUpperCase();
+const qm=new URLSearchParams(location.search).get('m');let sm=null;try{sm=localStorage.getItem('fd_mode');}catch(e){}
+setMode(qm||sm||'swing');
 load();
 </script>
 </body>

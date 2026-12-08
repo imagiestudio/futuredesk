@@ -1,8 +1,8 @@
 {
   "_meta": {
     "name": "entry-decider rules",
-    "version": "0.1",
-    "source": "SKILL.md entry-decider v31 + futures-toolkit.md",
+    "version": "0.2",
+    "source": "SKILL.md entry-decider v32 (mode SCALP/SWING) + futures-toolkit.md",
     "note": "Semua angka di sini = parameter. Ubah di file ini, mesin di Futures Desk ikut berubah tanpa ganti kode."
   },
 
@@ -38,6 +38,37 @@
     "berita": { "input": "manual", "pilihan": ["tidak ada", "katalis long", "katalis short", "veto risiko", "makro <=4 jam"] },
     "sinyal": { "input": "manual", "pilihan": ["tidak ada", "long", "short"] },
     "pembulatan_peluang": 5
+  },
+
+  "mode": {
+    "_catatan": "Desk: ?m=swing | ?m=scalp. Radar: radar.html. Skill wajib tulis mode di baris kedua verdict.",
+    "sesi_wib": { "asia": [9, 15], "eu_us": [15, 23], "di_luar": "SCALP tidak diberikan, tawarkan SWING" },
+    "swing": {
+      "tf": ["1d", "4h", "15m"],
+      "sub": {
+        "SWING_1D": { "syarat": "1D susunan MA penuh + Supertrend searah + 4H searah", "tahan": "2-7 hari", "cek": "close 1D 07:00 WIB" },
+        "SWING_4H": { "syarat": "4H susunan MA penuh + 1D condong searah (Supertrend + harga vs MA25)", "tahan": "4 jam - 2 hari", "cek": "close 4H" }
+      },
+      "juri_bobot": { "1D": 3, "4H": 2, "15m": 1, "heatmap_1w": 1, "berita": 1, "sinyal": 1 },
+      "tangga_tp": 5
+    },
+    "scalp": {
+      "tf": ["1h", "15m", "5m"],
+      "konteks": "4h",
+      "juri_bobot": { "1H": 2, "15m": 3, "5m": 1, "heatmap": 1, "berita": 1, "sinyal": 1 },
+      "filter_konteks_4h": "4H berlawanan -> maks SIAP, size 1/2",
+      "filter_btc": "BTC 1H berlawanan -> size 1/2",
+      "entry_maks_jarak_pct": 0.5,
+      "sl": "di luar swing 15m terdekat + buffer 0.2%",
+      "tp": { "TP1": "level 15m/1H terdekat, kira-kira 0.6x gerak rata-rata per jam sesi", "TP2": "opsional, 1x gerak per jam" },
+      "rr_tp1_min": 1.2,
+      "time_stop_menit": [45, 60],
+      "batal": "close 15m",
+      "listing_baru_hari": 14,
+      "listing_baru_size": 0.5,
+      "makro_tunggu_menit": 60,
+      "stop_sebelum_wib": "23:00"
+    }
   },
 
   "filter": {
