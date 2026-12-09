@@ -175,6 +175,16 @@ const wibHour=ms=>new Date(ms+TZ*1e3).getUTCHours();
 function sesNow(now){const h=wibHour(now);if(h>=9&&h<15)return'asia';if(h>=15&&h<23)return'eu';return null;}
 function sesEnd(k,now){const d=new Date(now+TZ*1e3);d.setUTCHours(SES[k].h[1],0,0,0);return d.getTime()-TZ*1e3;}
 let MODE='swing';
+// Ramai/sepi dihitung dari data koin itu sendiri, bukan dari jam dinding:
+// rata-rata range batang 1 jam di JAM YANG SAMA selama 7 hari terakhir vs rata-rata semua jam,
+// ditambah batang 1 jam terakhir (live) dan volumenya.
+function hourStats(k,now){if(!k)return null;const h1=k.filter(x=>x.ct<now);if(h1.length<48)return null;const H=wibHour(now);
+  const r=x=>(x.h-x.l)/x.o,avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:NaN;
+  const w=h1.filter(x=>x.ot>=now-7*864e5),same=w.filter(x=>wibHour(x.ot)===H);if(same.length<3)return null;
+  const all=avg(w.map(r)),exp=avg(same.map(r)),last=h1[h1.length-1],vr=last.v/avg(h1.slice(-25,-1).map(x=>x.v));
+  const ratio=exp/all,liveR=r(last)/all;
+  let lab='normal';if(ratio<=0.7&&liveR<=0.8)lab='sepi';else if(ratio>=1.2||(liveR>=1.3&&vr>=1.3))lab='ramai';
+  return{H,n:same.length,exp,all,ratio,liveR,vr,last:r(last),lab};}
 const C={grid:'#1b2027',txt:'#8b949e',up:'#2ebd85',dn:'#f6465d',ma7:'#f0b90b',ma25:'#e056fd',ma99:'#4aa3ff'};
 let DEC=2,curSym=null,lastNextFund=null;
 
@@ -288,15 +298,13 @@ function summarize(s,{kA,kB,kC,k4c,prem,fund,oi,top,glb,tk,kb}){
   L.push(`MODE: ${M.lab} (${nA} · ${nB} · ${nC})${MODE==='scalp'?' · konteks 4H':''}`);
   L.push(`Harga mark: ${fp(mark)}`);
   if(MODE==='scalp'&&kA){
-    const ses=sesNow(now),h1=kA.filter(x=>x.ct<now),win=h1.filter(x=>x.ot>=now-72*3600e3);
-    const rng=k=>{const b=win.filter(x=>{const h=wibHour(x.ot);return h>=SES[k].h[0]&&h<SES[k].h[1];});return b.length>=6?b.reduce((a,x)=>a+(x.h-x.l)/x.o,0)/b.length:null;};
-    const ra=rng('asia'),re=rng('eu'),a15=kB?atrPct(kB):null;
-    const lv=h1[h1.length-1],pv=h1.slice(-25,-1),vavg=pv.reduce((a,x)=>a+x.v,0)/Math.max(pv.length,1);
+    const hs=hourStats(kA,now),ses=sesNow(now),a15=kB?atrPct(kB):null;
     const n15=Math.ceil(now/9e5)*9e5,n1h=Math.ceil(now/36e5)*36e5;
-    L.push(`\n[SESI] ${ses?`${SES[ses].lab} berjalan · sisa ${dur(sesEnd(ses,now)-now)}`:'di luar jam aktif (09:00–23:00 WIB) → SCALP tidak disarankan'}`);
-    L.push(`     gerak rata2 per jam (3 hari): Asia ±${nf((ra??NaN)*100,2)}% · EU/US ±${nf((re??NaN)*100,2)}% · ATR 15m ±${nf((a15??NaN)*100,2)}% · vol 1J terakhir ${nf(lv.v/vavg,2)}x rata2 24J`);
-    L.push(`     time-stop kalau buka sekarang: ${wib(now+45*6e4)}–${wib(now+60*6e4)} WIB · close 15m berikutnya ${wib(n15)} · close 1J ${wib(n1h)}`);
-    const rs=ses==='asia'?ra:re;add('Sesi',ses?SES[ses].n:'Tutup',ses?`gerak ±${nf((rs??NaN)*100,2)}%/jam · sisa ${dur(sesEnd(ses,now)-now)}`:'di luar 09:00–23:00',ses?'b':'s');
+    if(hs){L.push(`\n[JAM] jam ${String(hs.H).padStart(2,'0')}:00 WIB → ${hs.lab.toUpperCase()} (dari data koin ini, bukan jam dinding)`);
+      L.push(`     gerak rata2 jam ini (7 hari, ${hs.n} batang) ±${nf(hs.exp*100,2)}% vs semua jam ±${nf(hs.all*100,2)}% (${nf(hs.ratio,2)}x) · batang 1J terakhir ±${nf(hs.last*100,2)}% (${nf(hs.liveR,2)}x) · vol 1J terakhir ${nf(hs.vr,2)}x rata2 24J · ATR 15m ±${nf((a15??NaN)*100,2)}%`);}
+    else L.push(`\n[JAM] data 1 jam kurang (koin baru?) → ramai/sepi tidak bisa dinilai`);
+    L.push(`     jam aktif user 09:00–23:00: ${ses?'ya':'tidak (info saja, bukan larangan)'} · time-stop kalau buka sekarang: ${wib(now+45*6e4)}–${wib(now+60*6e4)} WIB · close 15m berikutnya ${wib(n15)} · close 1J ${wib(n1h)}`);
+    add('Jam ini',hs?hs.lab:'?',hs?`gerak ±${nf(hs.exp*100,2)}%/jam (${nf(hs.ratio,1)}x) · vol ${nf(hs.vr,1)}x`:'data kurang',hs?(hs.lab==='ramai'?'b':hs.lab==='sepi'?'s':'n'):'n');
     if(k4c){const i=lastClosed(k4c),mi=maInfo(k4c,i),r=rsi(k4c.map(x=>x.c),12)[i];
       L.push(`\n[4H konteks] close ${fp(k4c[i].c)} · posisi: ${mi.pos} · susunan: ${mi.stack} · RSI12 ${nf(r,1)}`);
       add('Konteks 4H',mi.stack.split(' ')[0],mi.pos+' · RSI '+nf(r,0),mi.tone);}
@@ -552,16 +560,19 @@ function verdict(){
   if(I.berita==='makro')cap(SC?'❌ Makro berdampak tinggi dekat → TUNGGU sampai 15 menit setelah rilis':'❌ Makro berdampak tinggi ≤4 jam → maks TUNGGU sampai 30 menit setelah rilis');
   // ---- khusus SCALP: sesi, konteks 4H, BTC 1H, listing baru ----
   let ses=null,tStop=null,ctx4=0,newL=false,btc1h=0;
-  if(SC){ses=sesNow(now);tStop=now+60*6e4;
-    if(!ses)cap('🕘 Di luar jam aktif (09:00–23:00 WIB) → SCALP maks TUNGGU');
-    else if(wibHour(tStop)>=23||wibHour(tStop)<9)cap('🕘 Time-stop lewat 23:00 WIB → jangan entry baru');
+  let hs=null,sepi=false;
+  if(SC){ses=sesNow(now);tStop=now+60*6e4;hs=hourStats(k1,now);
+    if(hs&&hs.lab==='sepi'){sepi=true;caps.push(`🌙 Jam ini sepi (data): gerak ±${nf(hs.exp*100,2)}%/jam = ${nf(hs.ratio,1)}x normal · vol ${nf(hs.vr,1)}x → size ½`);}
+    if(!hs)warn.push('Data 1 jam kurang → ramai/sepi tidak dinilai');
+    if(!ses)caps.push(`🕘 Di luar jam aktif lo (09:00–23:00) · pastikan bisa pantau sampai time-stop ${wib(tStop)} WIB`);
+    if(P&&hs&&label!=='SKIP'){const need=Math.abs(P.TP1/P.entry-1),cap1=1.5*hs.exp;if(need>cap1){label='SKIP';why.push(`TP1 butuh gerak ${nf(need*100,2)}% > 1,5× gerak jam ini (±${nf(cap1*100,2)}%)`);}}
     if(k4c){ctx4=stackDir(k4c,lastClosed(k4c));if(ctx4!==0&&ctx4!==dir){caps.push(`🧭 Konteks 4H ${ctx4===1?'naik':'turun'} melawan → maks SIAP, size ½`);if(label==='MASUK')label='SIAP';}}
     if(alt&&kb){btc1h=stackDir(kb,lastClosed(kb));}
     newL=kd&&kd.length<=14;}
   if(label==='MASUK'&&jejak.some(x=>x.c===1)&&crowd===dir){label='SIAP';caps.push('🐋 Kolam lawan belum disapu + sisi kita rame → turun ke SIAP');}
   // ---- SIZE ----
   let half=false;if(btcF&&btcF!==dir)half=true;
-  if(SC&&((ctx4&&ctx4!==dir)||(btc1h&&btc1h!==dir)||newL))half=true;if((dir===1&&j1<.5)||(dir===-1&&j1>.5))half=true;if(rem&&dir!==rem)half=true;
+  if(SC&&((ctx4&&ctx4!==dir)||(btc1h&&btc1h!==dir)||newL||sepi))half=true;if((dir===1&&j1<.5)||(dir===-1&&j1>.5))half=true;if(rem&&dir!==rem)half=true;
   let sz=null;
   if(P&&I.saldo){const slPct=Math.abs(P.entry-P.SL)/P.entry;const riskUsd=I.saldo*R.profil.risiko_pct/100*(half?.5:1);
     const slFar=Math.max(Math.abs(P.E1-P.SL)/P.E1,Math.abs(P.E2-P.SL)/P.E2);const size=riskUsd/slPct,levMax=Math.max(1,Math.floor(R.profil.leverage_aman_faktor/(slFar*100))),lev=Math.min(R.profil.leverage_default,levMax);
@@ -575,12 +586,12 @@ function verdict(){
   // breakdown
   const bd=!SC&&P&&!caps.length&&p>=R.rencana.breakdown_min&&((dir===1&&j1>.5&&j4>.5)||(dir===-1&&j1<.5&&j4<.5));
   const src=v=>SRC.get(v)||'';
-  return{SC,NB,NMd,NS,ses,tStop,ctx4,btc1h,newL,swTF,why,whyT,src,sup:sup.slice(0,3),res:res.slice(0,3),s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
+  return{SC,NB,NMd,NS,ses,hs,tStop,ctx4,btc1h,newL,swTF,why,whyT,src,sup:sup.slice(0,3),res:res.slice(0,3),s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
     juri:{j1,j4,j15,jh,jb,js,sd1,sd4,st:st1.dir[i1],rsi12,K,Dv,cross},atap,lantai,I,fcur,fz};
 }
 
 // ---------- FORMAT LAPIS 1 ----------
-function modeLine(V){if(V.SC)return`**⚡ SCALP 15m · tahan ≤45–60 mnt · ${V.ses?'Sesi '+SES[V.ses].n:'di luar sesi'}**`;
+function modeLine(V){if(V.SC)return`**⚡ SCALP 15m · tahan ≤45–60 mnt · jam ini ${V.hs?V.hs.lab:'?'}${V.hs?` (±${nf(V.hs.exp*100,2)}%/jam)`:''}**`;
   return V.swTF==='1D'?'**🌊 SWING 1D · tahan 2–7 hari**':'**🌊 SWING 4H · tahan ±4 jam–2 hari**';}
 function fmtVerdict(V){
   if(!V)return'Menunggu data…';if(V.err)return'⚠️ '+V.err;
@@ -936,7 +947,7 @@ $('#mode').onclick=e=>{const m=e.target.dataset.m;if(m&&m!==MODE){setMode(m);loa
 $('#go').onclick=load;$('#sym').onkeydown=e=>{if(e.key==='Enter')load();};
 $('#copy').onclick=async()=>{const t=$('#sum').textContent;try{await navigator.clipboard.writeText(t);}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();}$('#copy').textContent='Tersalin';setTimeout(()=>$('#copy').textContent='Copy',1500);};
 function tick(){const now=Date.now();
-  if(MODE==='scalp'){const n=Math.ceil(now/9e5)*9e5,se=sesNow(now);$('#clock').innerHTML=`${wibFull(now)}<br>${se?'Sesi '+SES[se].n+' · ':'Di luar jam aktif · '}Close 15m <b>${wib(n)}</b> · ${dur(n-now)} lagi`;}
+  if(MODE==='scalp'){const n=Math.ceil(now/9e5)*9e5,se=sesNow(now);$('#clock').innerHTML=`${wibFull(now)}<br>Close 15m <b>${wib(n)}</b> · ${dur(n-now)} lagi`;}
   else{const n4=Math.ceil(now/H4)*H4;$('#clock').innerHTML=`${wibFull(now)}<br>Close 4H <b>${wib(n4)}</b> · ${dur(n4-now)} lagi`;}}
 setInterval(tick,1000);tick();
 setInterval(()=>{if($('#auto').checked)load();},60000);
