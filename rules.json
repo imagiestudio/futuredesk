@@ -1,8 +1,8 @@
 {
   "_meta": {
     "name": "entry-decider rules",
-    "version": "0.2",
-    "source": "SKILL.md entry-decider v32 (mode SCALP/SWING) + futures-toolkit.md",
+    "version": "0.3",
+    "source": "SKILL.md entry-decider v33 (mode SCALP/SWING + zona S/R) + futures-toolkit.md",
     "note": "Semua angka di sini = parameter. Ubah di file ini, mesin di Futures Desk ikut berubah tanpa ganti kode."
   },
 
@@ -111,12 +111,21 @@
     "sapuan": "ekor menembus pivot/kolam lalu close balik di dalam"
   },
 
+  "sr": {
+    "_catatan": "Zona S/R = titik keseimbangan (multiple rejection). Pantul sah = ekor masuk zona, close balik di sisi asal, lalu menjauh >= away x ATR. Grade: >=3 kuat, 2 sedang, <=1 lemah, flip (pernah S & R) naik 1 tingkat. MASUK hanya di zona sedang/kuat.",
+    "swing": { "tf": "4h", "look": 200, "piv": 3, "atrW": 0.35, "minPct": 0.15, "gap": 3, "away": 1, "recent": 30, "flipBars": 18, "maxDist": 15,
+      "base": { "tf": "15m", "bars": 6, "atrX": 2, "maxPct": 1.0, "retest": 16, "nearPct": 0.5 } },
+    "scalp": { "tf": "1h", "look": 240, "piv": 3, "atrW": 0.4, "minPct": 0.1, "gap": 3, "away": 1, "recent": 24, "flipBars": 12, "maxDist": 5,
+      "base": { "tf": "5m", "bars": 6, "atrX": 2, "maxPct": 0.6, "retest": 18, "nearPct": 0.3 } }
+  },
+
   "label": {
     "MASUK": { "peluang_min": 70, "di_zona": true, "konfirmasi_15m": true, "rr_tp2_min": 1.5 },
     "SIAP": { "peluang_min": 70, "di_zona": false },
     "TUNGGU": { "peluang_min": 55, "peluang_maks": 69, "atau": "1D vs 4H konflik" },
     "SKIP": { "peluang_maks": 54, "atau_rr_tp2_di_bawah": 1, "atau": "data inti tidak ada" },
-    "tengah_range_maks": "SIAP"
+    "tengah_range_maks": "SIAP",
+    "zona_lemah_maks": "SIAP"
   },
 
   "rencana": {

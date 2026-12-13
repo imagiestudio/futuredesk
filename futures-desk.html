@@ -290,6 +290,100 @@ function maInfo(k,i){const c=k.map(x=>x.c);const m={7:sma(c,7)[i],25:sma(c,25)[i
   let stack='campur',tone='n';if(m[7]>m[25]&&m[25]>m[99]){stack='bullish 7>25>99';tone='b';}else if(m[7]<m[25]&&m[25]<m[99]){stack='bearish 7<25<99';tone='s';}
   return{m,pos,stack,tone};}
 function atrPct(k,n=14){const i=lastClosed(k);const tr=k.map((x,j)=>j===0?x.h-x.l:Math.max(x.h-x.l,Math.abs(x.h-k[j-1].c),Math.abs(x.l-k[j-1].c)));const a=rma(tr,n)[i];return a!=null?a/k[i].c:null;}
+// ---------- S/R ZONA (titik keseimbangan / multiple rejection) ----------
+// Zona = area (bukan garis) tempat harga berkali-kali memantul. Dibentuk dari pivot yang berdekatan,
+// lalu dihitung pantulannya: ekor masuk zona tapi close kembali di sisi asalnya.
+// Pantul ≥3 = kuat, 2 = sedang, ≤1 = lemah · pernah jadi support DAN resistance = flip (naik 1 tingkat).
+// Dites ≥3x dalam waktu dekat = rawan jebol/disapu (antrean order makin tipis, SL retail numpuk di baliknya).
+const SR_DEF={
+  swing:{tf:'4h',look:200,piv:3,atrW:0.35,minPct:0.15,gap:3,away:1,recent:30,flipBars:18,maxDist:15,
+    base:{tf:'15m',bars:6,atrX:2,maxPct:1.0,retest:16,nearPct:0.5}},
+  scalp:{tf:'1h',look:240,piv:3,atrW:0.4,minPct:0.1,gap:3,away:1,recent:24,flipBars:12,maxDist:5,
+    base:{tf:'5m',bars:6,atrX:2,maxPct:0.6,retest:18,nearPct:0.3}}};
+function atrAbs(K,i,n=14){const tr=K.map((x,j)=>j?Math.max(x.h-x.l,Math.abs(x.h-K[j-1].c),Math.abs(x.l-K[j-1].c)):x.h-x.l);return rma(tr,n)[i];}
+function srZones(k,o,price){
+  if(!k||k.length<o.piv*2+20)return null;
+  const iL=lastClosed(k),K=k.slice(0,iL+1),from=Math.max(1,iL-o.look+1),atr=atrAbs(K,iL);
+  if(atr==null)return null;
+  const w=Math.max(atr*o.atrW,price*o.minPct/100),n=o.piv,pts=[];
+  for(let i=Math.max(n,from);i<=iL-n;i++){let ph=true,pl=true;
+    for(let j=1;j<=n;j++){if(K[i].h<=K[i-j].h||K[i].h<K[i+j].h)ph=false;if(K[i].l>=K[i-j].l||K[i].l>K[i+j].l)pl=false;}
+    if(ph)pts.push(K[i].h);if(pl)pts.push(K[i].l);}
+  if(!pts.length)return{w,atr,list:[]};
+  pts.sort((a,b)=>a-b);
+  // kelompokkan pivot yang berdekatan, lebarkan minimal w, gabung kalau tumpang tindih
+  let cl=[];for(const v of pts){const c=cl[cl.length-1];if(c&&v-c.hi<=w&&v-c.lo<=w*3){c.hi=v;c.np++;}else cl.push({lo:v,hi:v,np:1});}
+  cl=cl.map(c=>{if(c.hi-c.lo<w){const m=(c.lo+c.hi)/2;return{lo:m-w/2,hi:m+w/2,np:c.np};}return c;});
+  // gabung zona yang dempet (celah < 0,8 lebar) selama hasilnya tidak lebih dari 3x lebar
+  const mg=[];for(const c of cl){const p=mg[mg.length-1];if(p&&c.lo-p.hi<=w*.8&&Math.max(p.hi,c.hi)-p.lo<=w*3){p.hi=Math.max(p.hi,c.hi);p.np+=c.np;}else mg.push({...c});}
+  const list=mg.map(z=>{
+    const ev=[];let side=null,lastBreak=null;
+    for(let i=from;i<=iL;i++){const b=K[i],s=b.c>z.hi?1:b.c<z.lo?-1:0;
+      if(side!=null&&s!==0&&s!==side){lastBreak={d:s,i};}
+      const touch=b.h>=z.lo&&b.l<=z.hi;
+      // pantulan sah = harga lalu menjauh ≥ o.away × ATR dari zona dalam o.gap×3 batang (bukan sekadar kocok)
+      let away=false;if(touch&&side!=null&&s!==0&&s===side){const end=Math.min(iL,i+o.gap*3);
+        for(let j=i;j<=end&&!away;j++){if(s===1?K[j].h-z.hi>=atr*o.away:z.lo-K[j].l>=atr*o.away)away=true;if(s===1?K[j].c<z.lo:K[j].c>z.hi)break;}}
+      if(away){const t=s===1?'S':'R';const pv=ev[ev.length-1];
+        if(!(pv&&pv.t===t&&i-pv.i<=o.gap))ev.push({t,i});else pv.i=i;}
+      if(s!==0)side=s;}
+    const nS=ev.filter(e=>e.t==='S').length,nR=ev.filter(e=>e.t==='R').length,touches=ev.length;
+    const flip=nS>0&&nR>0;
+    let g=touches>=3?2:touches===2?1:0;if(flip&&g<2)g++;
+    const recentN=ev.filter(e=>iL-e.i<o.recent).length;
+    const role=price>z.hi?'S':price<z.lo?'R':'IN';
+    let fresh=null;
+    if(lastBreak&&iL-lastBreak.i<=o.flipBars&&((lastBreak.d===1&&role!=='R')||(lastBreak.d===-1&&role!=='S'))){
+      const want=lastBreak.d===1?'S':'R';const retested=ev.some(e=>e.i>lastBreak.i&&e.t===want);
+      fresh={d:lastBreak.d,ago:iL-lastBreak.i,t:K[lastBreak.i].ct+1,retested};}
+    const lastEv=ev.length?ev[ev.length-1]:null;
+    const dist=role==='S'?(price-z.hi)/price:role==='R'?(z.lo-price)/price:0;
+    return{lo:z.lo,hi:z.hi,np:z.np,touches,nS,nR,flip,grade:['lemah','sedang','kuat'][g],g,recentN,tired:recentN>=3,role,dist,fresh,
+      lastAgo:lastEv?iL-lastEv.i:null};
+  }).filter(z=>(z.touches>=1||z.np>=2)&&z.dist<=o.maxDist/100);
+  return{w,atr,list};
+}
+function srSides(SR){if(!SR)return{res:[],sup:[],inz:null};
+  const res=SR.list.filter(z=>z.role==='R').sort((a,b)=>a.lo-b.lo).slice(0,3);
+  const sup=SR.list.filter(z=>z.role==='S').sort((a,b)=>b.hi-a.hi).slice(0,3);
+  const inz=SR.list.find(z=>z.role==='IN')||null;return{res,sup,inz};}
+// Base kecil / "kepala cangkul" di TF kecil: beberapa batang rapat setelah harga balik menyentuh zona (retest)
+function baseCheck(k,z,d,o){
+  if(!k||!z)return null;const iL=lastClosed(k);if(iL<o.retest+15)return null;
+  const atr=atrAbs(k.slice(0,iL+1),iL);if(atr==null)return null;
+  const seg=k.slice(iL-o.bars+1,iL+1),hi=Math.max(...seg.map(x=>x.h)),lo=Math.min(...seg.map(x=>x.l));
+  if(hi-lo>atr*o.atrX||(hi-lo)/seg[seg.length-1].c>o.maxPct/100)return null;
+  const look=k.slice(iL-o.retest+1,iL+1);
+  if(d===1){if(lo<z.lo||lo>z.hi*(1+o.nearPct/100)||!look.some(b=>b.l<=z.hi))return null;}
+  else{if(hi>z.hi||hi<z.lo*(1-o.nearPct/100)||!look.some(b=>b.h>=z.lo))return null;}
+  return{d,lo,hi,rng:(hi-lo)/seg[seg.length-1].c,trig:d===1?hi:lo,bars:o.bars};
+}
+function srPack(mode,kZone,kBase,price){
+  let o=SR_DEF[mode];try{if(RULES.sr&&RULES.sr[mode])o=RULES.sr[mode];}catch(e){}
+  const SR=srZones(kZone,o,price),S=srSides(SR);
+  const zL=S.inz&&S.inz.nS>=S.inz.nR?S.inz:S.sup[0],zS=S.inz&&S.inz.nR>S.inz.nS?S.inz:S.res[0];
+  const bL=baseCheck(kBase,S.inz||S.sup[0],1,o.base),bS=baseCheck(kBase,S.inz||S.res[0],-1,o.base);
+  return{o,SR,...S,base:bL||bS,zL,zS};
+}
+const zStr=z=>`${fp(z.lo)}–${fp(z.hi)}`;
+const durL=ms=>ms>=48*36e5?Math.round(ms/864e5)+' hari':dur(ms);
+function zDesc(z,o,ivMs){
+  const t=[`${z.grade.toUpperCase()} ${z.touches}x pantul`];
+  if(z.flip)t.push('flip (pernah S & R)');
+  if(z.tired)t.push(`⚠️ dites ${z.recentN}x dalam ${durL(o.recent*ivMs)} → rawan jebol/disapu`);
+  if(z.fresh)t.push(`baru jebol ke ${z.fresh.d===1?'atas':'bawah'} (close ${wib(z.fresh.t)} WIB) → ${z.fresh.retested?'retest sudah, mantul':'tunggu retest'}`);
+  if(z.lastAgo!=null)t.push(`terakhir dites ${durL(z.lastAgo*ivMs)} lalu`);
+  return t.join(' · ');}
+let SRLINES=[];
+function drawSR(P,pack){
+  SRLINES.forEach(([s,l])=>{try{s.removePriceLine(l);}catch(e){}});SRLINES=[];
+  if(!P||!pack)return;
+  const put=(z,lab,col)=>{const isS=lab.startsWith('S');for(const [v,show] of [[z.lo,!isS],[z.hi,isS]]){
+    SRLINES.push([P.candle,P.candle.createPriceLine({price:v,color:col,lineStyle:2,lineWidth:z.g===2?2:1,axisLabelVisible:show,title:show?`${lab} ${z.touches}x`:''})]);}};
+  pack.res.forEach((z,i)=>put(z,'R'+(i+1),z.g===2?'#f6465d':'#f6465d88'));
+  pack.sup.forEach((z,i)=>put(z,'S'+(i+1),z.g===2?'#2ebd85':'#2ebd8588'));
+  if(pack.inz)put(pack.inz,pack.inz.nS>=pack.inz.nR?'S0':'R0','#f0b90b');
+}
 function summarize(s,{kA,kB,kC,k4c,prem,fund,oi,top,glb,tk,kb}){
   const M=MODES[MODE],[tA,tB,tC]=M.tf,[nA,nB,nC]=M.tf.map(t=>NM[t]),nD=NM[M.dp];
   const now=Date.now(),L=[],cards=[];const add=(t,v,l,tone)=>cards.push({t,v,l,tone});
@@ -332,6 +426,18 @@ function summarize(s,{kA,kB,kC,k4c,prem,fund,oi,top,glb,tk,kb}){
     else if(bull&&(mA.tone==='b'||stA===1&&kA[iA].c>mA.m[25])||bear&&(mA.tone==='s'||stA===-1&&kA[iA].c<mA.m[25])){tf=`SWING 4H (tahan ±4 jam–2 hari) · ${bull?'Long':'Short'}`;tone=bull?'b':'s';}
     L.push(`\n[SWING TF] ${tf} · ATR 4H ±${nf((atrPct(kB)??NaN)*100,2)}% · ATR 1D ±${nf((atrPct(kA)??NaN)*100,2)}%`);
     add('Swing TF',tf.split(' (')[0].replace(/^lemah.*/,'Lemah'),tf.includes('(')?tf.slice(tf.indexOf('(')+1,tf.indexOf(')')):'1D & 4H belum searah',tone);}
+  {const zk=MODE==='scalp'?kA:kB,pk=srPack(MODE,zk,kC,mark),o=pk.o,ivZ=IV[o.tf],nZ=NM[o.tf],nBs=NM[o.base.tf];
+    drawSR(MODE==='scalp'?P1:P4,pk);
+    if(!pk.SR)L.push(`\n[S/R ${nZ}] data kurang → zona tidak dihitung`);
+    else{L.push(`\n[S/R ${nZ}] zona dari ${o.look} batang ${nZ} (pantul = ekor masuk zona lalu close balik di sisi asal) · lebar zona ±${pct(pk.SR.w/mark,2).replace('+','')}`);
+      const row=(z,lab)=>`     ${lab} ${zStr(z)} (${z.role==='IN'?'harga di dalam':pct(z.role==='R'?z.dist:-z.dist,2)}) · ${zDesc(z,o,ivZ)}`;
+      if(pk.inz)L.push(row(pk.inz,'⇔ DI DALAM'));
+      pk.res.slice().reverse().forEach((z,i,a)=>L.push(row(z,'↑ R'+(a.length-i))));
+      pk.sup.forEach((z,i)=>L.push(row(z,'↓ S'+(i+1))));
+      if(!pk.res.length&&!pk.sup.length&&!pk.inz)L.push('     tidak ada zona dengan pantulan di jarak wajar');
+      const b=pk.base;L.push(`[BASE ${nBs}] ${b?`base kecil ${b.bars} batang (range ${pct(b.rng,2).replace('+','')}) ${b.d===1?'di atas zona support → konfirmasi Long · trigger break '+fp(b.trig):'di bawah zona resistance → konfirmasi Short · trigger break '+fp(b.trig)}`:'belum ada base kecil setelah retest zona terdekat'}`);
+      const nz=[pk.inz,pk.sup[0],pk.res[0]].filter(Boolean).sort((x,y)=>x.dist-y.dist)[0];
+      if(nz)add('S/R terdekat',`${nz.role==='IN'?'di dalam':nz.role==='S'?'S':'R'} ${zStr(nz)}`,`${nz.grade} ${nz.touches}x${nz.flip?' · flip':''}${nz.tired?' · rawan jebol':''}${b?' · base ✓':''}`,nz.role==='S'?'b':nz.role==='R'?'s':'n');}}
   const kD=MODE==='scalp'?kA:kB;
   if(oi&&oi.length>M.dn&&kD){const n=oi.length,d1=oi[n-1].v/oi[n-2].v-1,dN=oi[n-1].v/oi[n-1-M.dn].v-1;const i=lastClosed(kD),pc=kD[i].c/kD[i-M.dn].c-1;
     const span=MODE==='scalp'?'4J':'24H',T=MODE==='scalp'?.005:.01;let reg='netral (perubahan kecil)',tone='n';
@@ -387,7 +493,8 @@ let RULES={
   jejak:{kolam_pct:3,funding_pct_8h:0.03,funding_z:2,oi_naik_pct:1,harga_stagnan_pct:1},
   struktur:{pivot:3,zona_pct:1.0},
   label:{masuk:70,tunggu:55,rr_masuk:1.5,rr_skip:1},
-  rencana:{sl_buffer_pct:0.3,breakdown_min:75,breakdown_offset_pct:0.3}
+  rencana:{sl_buffer_pct:0.3,breakdown_min:75,breakdown_offset_pct:0.3},
+  sr:JSON.parse(JSON.stringify(SR_DEF))
 };
 async function loadRules(){
   try{const r=await fetch('rules.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
@@ -401,6 +508,9 @@ async function loadRules(){
     Object.assign(RULES.struktur,{pivot:st.pivot_bar_kiri_kanan??3,zona_pct:st.zona_toleransi_pct??1});
     Object.assign(RULES.label,{masuk:lb.MASUK?.peluang_min??70,tunggu:lb.TUNGGU?.peluang_min??55,rr_masuk:lb.MASUK?.rr_tp2_min??1.5,rr_skip:lb.SKIP?.atau_rr_tp2_di_bawah??1});
     Object.assign(RULES.rencana,{sl_buffer_pct:rc.sl_buffer_pct??0.3,breakdown_min:rc.breakdown?.peluang_min??75,breakdown_offset_pct:rc.breakdown?.offset_pct??0.3});
+    if(j.sr)for(const m of ['swing','scalp'])if(j.sr[m]){const a=j.sr[m],t=RULES.sr[m];
+      for(const k of ['look','piv','atrW','minPct','gap','away','recent','flipBars','maxDist'])if(a[k]!=null)t[k]=a[k];
+      if(a.base)Object.assign(t.base,a.base);}
     RULES._src='rules.json';
   }catch(e){}
 }
@@ -476,15 +586,23 @@ function verdict(){
   const uq=a=>[...new Set(a.filter(v=>v!=null))];const above=a=>uq(a).filter(v=>v>price*1.0005).sort((x,y)=>x-y),below=a=>uq(a).filter(v=>v<price*.9995).sort((x,y)=>y-x);
   const SRC=new Map(),tg=(a,t)=>{a.forEach(v=>{if(v!=null&&!SRC.has(v))SRC.set(v,t);});return a;};
   tg([ma7_4],'MA7 '+NMd);tg([ma25_4],'MA25 '+NMd);tg([ma99_4],'MA99 '+NMd);tg([hi24],'high 24H');tg([lo24],'low 24H');tg(pv4.H,'pivot '+NMd);tg(pv4.L,'pivot '+NMd);tg(pv4b.H,'pivot '+NMd+' baru');tg(pv4b.L,'pivot '+NMd+' baru');tg(pv15.H,'pivot '+NS);tg(pv15.L,'pivot '+NS);
-  const res=above([...pv4.H,...pv4b.H,ma25_4,ma99_4,hi24]),resMin=above([...pv15.H,ma7_4]);
-  const sup=below([...pv4.L,...pv4b.L,ma25_4,ma99_4,lo24]),supMin=below([...pv15.L,ma7_4]);
+  // zona S/R (multiple rejection): tepi zona sedang/kuat jadi kandidat atap/lantai
+  const PK=srPack(SC?'scalp':'swing',SC?k1:k4,k15,price),srAll=PK.SR?PK.SR.list:[],srW=PK.SR?PK.SR.w:0;
+  const srER=[],srES=[];
+  for(const z of srAll){if(z.g<1)continue;const tag=`zona ${z.grade} ${z.touches}x${z.flip?' flip':''}`;
+    if(z.role==='R'){srER.push(z.lo);SRC.set(z.lo,tag);}else if(z.role==='S'){srES.push(z.hi);SRC.set(z.hi,tag);}
+    else{srER.push(z.hi);srES.push(z.lo);SRC.set(z.hi,tag+' (atas)');SRC.set(z.lo,tag+' (bawah)');}}
+  const srFor=v=>v==null?null:srAll.filter(z=>v>=z.lo-srW*.5&&v<=z.hi+srW*.5).sort((a,b)=>b.g-a.g||b.touches-a.touches)[0]||null;
+  const res=above([...srER,...pv4.H,...pv4b.H,ma25_4,ma99_4,hi24]),resMin=above([...pv15.H,ma7_4]);
+  const sup=below([...srES,...pv4.L,...pv4b.L,ma25_4,ma99_4,lo24]),supMin=below([...pv15.L,ma7_4]);
   const tr4=k4.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-k4[i-1].c),Math.abs(x.l-k4[i-1].c)):x.h-x.l),atr4=rma(tr4,14)[i4];
   const atap=res[0]??null,lantai=sup[0]??null;
   const Z=(SC?0.5:R.struktur.zona_pct)/100,buf=(SC?0.2:R.rencana.sl_buffer_pct)/100;
   // ---- RENCANA (arah dir) ----
   function plan(d){
     const zone=d===1?lantai:atap;if(zone==null)return null;
-    const inZone=d===1?(price-zone)/price<=Z:(zone-price)/price<=Z;
+    const srz=srFor(zone);
+    const inZone=(d===1?(price-zone)/price<=Z:(zone-price)/price<=Z)||(srz!=null&&price>=srz.lo&&price<=srz.hi);
     const near15=d===1?supMin.find(v=>v>zone*(1+Z)):resMin.find(v=>v<zone*(1-Z));
     let E2=zone,E1=inZone?price:(near15??(d===1?zone*(1+Z):zone*(1-Z)));
     const kol=d===1?I.hD:I.hU;
@@ -493,6 +611,8 @@ function verdict(){
     // SL: di luar level zona berikutnya / kolam
     const beyond=d===1?(sup[1]??zone*(1-2*Z)):(res[1]??zone*(1+2*Z));
     let slBase=d===1?Math.min(zone,kol!=null&&kol<zone&&(zone-kol)/zone<=R.jejak.kolam_pct/100?kol:zone):Math.max(zone,kol!=null&&kol>zone&&(kol-zone)/zone<=R.jejak.kolam_pct/100?kol:zone);
+    // SL di luar zona S/R utuh (kumpulan ekornya), bukan di luar garisnya
+    if(srz){slBase=d===1?Math.min(slBase,srz.lo):Math.max(slBase,srz.hi);}
     // kalau level berikutnya sangat dekat (<0.6%), SL melewatinya juga
     if(d===1&&(slBase-beyond)/slBase<(SC?.0025:.006))slBase=Math.min(slBase,beyond);if(d===-1&&(beyond-slBase)/slBase<(SC?.0025:.006))slBase=Math.max(slBase,beyond);
     let SL=d===1?slBase*(1-buf):slBase*(1+buf);
@@ -509,7 +629,7 @@ function verdict(){
     const TP2=t.find(v=>d===1?v>TP1*1.004:v<TP1*.996)??TP1+d*Math.abs(TP1-entry);
     const risk=Math.abs(entry-SL),rr1=Math.abs(TP1-entry)/risk,rr2=Math.abs(TP2-entry)/risk;
     const kolBetween=kolT!=null&&(d===1?kolT>TP1&&kolT<TP2:kolT<TP1&&kolT>TP2);
-    return{d,zone,inZone,E1,E2,entry,SL,TP1,TP2,rr1,rr2,kolBetween,tangga:t.slice(0,SC?12:5)};
+    return{d,zone,srz,inZone,E1,E2,entry,SL,TP1,TP2,rr1,rr2,kolBetween,tangga:t.slice(0,SC?12:5)};
   }
   const P=plan(dir);
   if(SC&&P){P.E2=P.E1;P.entry=P.E1;const rk=Math.abs(P.entry-P.SL)||1e-12;
@@ -521,7 +641,10 @@ function verdict(){
   let sweep=0;{const b=k15[i15],pl=pv15.L.filter(v=>v<b.o),ph=pv15.H.filter(v=>v>b.o);
     const nl=pl.length?Math.max(...pl):null,nh=ph.length?Math.min(...ph):null;
     if(nl!=null&&b.l<nl&&b.c>nl)sweep=1;if(nh!=null&&b.h>nh&&b.c<nh)sweep=-1;}
-  const confirm=(dir===1&&(j15===1||sweep===1))||(dir===-1&&(j15===0||sweep===-1));
+  let confirm=(dir===1&&(j15===1||sweep===1))||(dir===-1&&(j15===0||sweep===-1));
+  // base kecil / kepala cangkul di TF kecil setelah retest zona = konfirmasi sah
+  const base=P?baseCheck(k15,P.srz||{lo:P.zone*(1-.002),hi:P.zone*(1+.002)},dir,PK.o.base):null;
+  if(base)confirm=true;
   // ---- JEJAK BANDAR ----
   const jejak=[];
   const kolLawan=dir===1?I.hD:I.hU;
@@ -533,6 +656,7 @@ function verdict(){
     if(oiUp&&stag&&(fcur*100<=-R.jejak.funding_pct_8h||(fz??0)<=-R.jejak.funding_z))crowd=-1;
     if(crowd)jejak.push({c:3,t:`${crowd===1?'long':'short'} rame (funding ${pct(fcur,4)}, OI ${pct(d24)}, harga stagnan)`});}
   if(alt&&kb&&b4!==0&&b4!==dir)jejak.push({c:5,t:`BTC ${SC?'1H':'4H'} melawan arah rencana`});
+  if(P&&P.srz&&P.srz.tired)jejak.push({c:4,t:`zona ${zStr(P.srz)} dites ${P.srz.recentN}x dekat ini → rawan disapu, SL di luar zona utuh`});
   // ---- LABEL ----
   const conflict=(j1>.5&&j4<.5)||(j1<.5&&j4>.5);
   const RRk=SC?'rr1':'rr2',RRn=SC?'TP1':'TP2',rrSkip=SC?1.2:R.label.rr_skip,rrMasuk=SC?1.2:R.label.rr_masuk;
@@ -551,6 +675,8 @@ function verdict(){
   else if(p<R.label.tunggu||P[RRk]<rrSkip)label='SKIP';
   else if(p<R.label.masuk||conflict)label='TUNGGU';
   else label=(P.inZone&&confirm&&P[RRk]>=rrMasuk)?'MASUK':'SIAP';
+  // MASUK hanya di zona sedang/kuat (minimal 2x pantul, atau flip)
+  if(label==='MASUK'&&(!P.srz||P.srz.g===0)){label='SIAP';whyT.push('zona lemah (≤1x pantul)');}
   const caps=[];const rank={MASUK:3,SIAP:2,TUNGGU:1,SKIP:0};
   const cap=(txt)=>{caps.push(txt);if(rank[label]>1)label='TUNGGU';};
   if(squeeze&&dir===squeeze)cap(`🧨 Filter squeeze aktif → tunggu sapuan ke kolam lawan`);
@@ -586,7 +712,8 @@ function verdict(){
   // breakdown
   const bd=!SC&&P&&!caps.length&&p>=R.rencana.breakdown_min&&((dir===1&&j1>.5&&j4>.5)||(dir===-1&&j1<.5&&j4<.5));
   const src=v=>SRC.get(v)||'';
-  return{SC,NB,NMd,NS,ses,hs,tStop,ctx4,btc1h,newL,swTF,why,whyT,src,sup:sup.slice(0,3),res:res.slice(0,3),s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
+  const srFresh=[PK.inz,...PK.sup,...PK.res].filter(z=>z&&z.fresh&&!z.fresh.retested).sort((a,b)=>a.dist-b.dist)[0]||null;
+  return{base,srFresh,srTF:NM[PK.o.tf],SC,NB,NMd,NS,ses,hs,tStop,ctx4,btc1h,newL,swTF,why,whyT,src,sup:sup.slice(0,3),res:res.slice(0,3),s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
     juri:{j1,j4,j15,jh,jb,js,sd1,sd4,st:st1.dir[i1],rsi12,K,Dv,cross},atap,lantai,I,fcur,fz};
 }
 
@@ -600,7 +727,8 @@ function fmtVerdict(V){
   const arah=dir===1?'LONG':'SHORT';
   const bar=n=>'▓'.repeat(Math.round(n/10))+'░'.repeat(10-Math.round(n/10));
   const arrow=v=>v>.5?'↑':v<.5?'↓':'↔';
-  const lok=!P?'level belum ketemu':P.inZone?(dir===1?'di lantai':'di atap'):`di tengah, zona ${fp(P.zone)}`;
+  const zg=P&&P.srz?` ${P.srz.grade} ${P.srz.touches}x`:P?' lemah':'';
+  const lok=!P?'level belum ketemu':P.inZone?(dir===1?'di lantai':'di atap')+zg:`di tengah, zona ${fp(P.zone)}${zg}`;
   const pc=(a,b)=>nf(Math.abs(a/b-1)*100,1)+'%';
   const L=[];
   L.push(`**${s} · ${fp(price)} · ${wibFull(V.now)}**`);
@@ -612,6 +740,7 @@ function fmtVerdict(V){
   if(label==='SIAP'&&V.whyT.length)L.push('🟡 Belum MASUK: '+V.whyT.join(' · '));
   if(P)L.push(`📐 R:R TP1 ${nf(P.rr1,2)} · TP2 ${nf(P.rr2,2)} · SL ${pc(P.SL,P.entry)} dari entry rata-rata`);
   for(const c of caps)L.push(c);
+  if(V.srFresh){const z=V.srFresh;L.push(`🔁 Zona ${zStr(z)} baru jebol ke ${z.fresh.d===1?'atas → sekarang lantai':'bawah → sekarang atap'} (close ${V.srTF} ${wib(z.fresh.t)} WIB) · tunggu retest, jangan kejar`);}
   for(const w of warn)L.push('⚠️ '+w);
   if(!I.saldo)L.push('⚠️ Saldo futures sekarang berapa? (isi di kotak Saldo)');
   L.push('','**ARAH**');
@@ -623,6 +752,8 @@ function fmtVerdict(V){
   const lv=a=>a.map(v=>`${fp(v)} (${V.src(v)})`).join(' · ');
   L.push(`- 📍 Atap: ${lv(V.res)||'–'}`);L.push(`- 📍 Lantai: ${lv(V.sup)||'–'}`);
   if(P)L.push(`- 📍 E1 dari: ${V.src(P.E1)||(P.inZone?'harga sekarang':'tepi zona')} · E2 dari: ${V.src(P.E2)||'zona'}`);
+  if(P)L.push(P.srz?`- 🧱 Zona ${dir===1?'lantai':'atap'} ${V.srTF} ${zStr(P.srz)} · ${P.srz.grade.toUpperCase()} ${P.srz.touches}x pantul${P.srz.flip?' · flip':''}${P.srz.tired?' · ⚠️ rawan jebol':''}`:`- 🧱 Level ${fp(P.zone)} belum punya pantulan berulang (zona lemah) → maks SIAP`);
+  if(V.base)L.push(`- 🥄 Base kecil ${NS} setelah retest (${V.base.bars} batang) → konfirmasi · break ${fp(V.base.trig)}`);
   if(P&&label==='SKIP'&&p>=RULES.label.tunggu)L.push('','_Rencana tidak disarankan (R:R kurang). Ditampilkan cuma buat perbandingan:_ '+`${dir===1?'Long':'Short'} ${fp(P.E1)} + ${fp(P.E2)} · SL ${fp(P.SL)} · TP1 ${fp(P.TP1)} · TP2 ${fp(P.TP2)}`);
   if(P&&SC&&label==='TUNGGU'){L.push('',`⏳ Belum ada order. Cek lagi di close 15m ${wib(Math.ceil(V.now/9e5)*9e5)} WIB, atau pindah ke 🌊 SWING.`);}
   else if(P&&label!=='SKIP'){
