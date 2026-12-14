@@ -1,10 +1,11 @@
 {
   "_meta": {
     "name": "entry-decider rules",
-    "version": "0.4",
-    "source": "SKILL.md entry-decider v33 (mode SCALP/SWING + zona S/R) + futures-toolkit.md + SWING HARIAN + habit",
+    "version": "0.2",
+    "source": "SKILL.md entry-decider v32 (mode SCALP/SWING) + futures-toolkit.md",
     "note": "Semua angka di sini = parameter. Ubah di file ini, mesin di Futures Desk ikut berubah tanpa ganti kode."
   },
+
   "profil": {
     "risiko_pct": 5,
     "risiko_pct_setelah_3_kalah": 2.5,
@@ -13,43 +14,18 @@
     "leverage_aman_faktor": 80,
     "margin_mode": "Isolated",
     "trigger_tp_sl": "Mark Price",
-    "jam_close_4h_wib": [
-      3,
-      7,
-      11,
-      15,
-      19,
-      23
-    ],
-    "mode_tidur": {
-      "mulai_verdict_jam": 19,
-      "tidur_dari": "21:00",
-      "bangun": "04:30"
-    }
+    "jam_close_4h_wib": [3, 7, 11, 15, 19, 23],
+    "mode_tidur": { "mulai_verdict_jam": 19, "tidur_dari": "21:00", "bangun": "04:30" }
   },
+
   "juri": {
-    "bobot": {
-      "1D": 3,
-      "4H": 2,
-      "15m": 1,
-      "heatmap": 1,
-      "berita": 1,
-      "sinyal": 1
-    },
+    "bobot": { "1D": 3, "4H": 2, "15m": 1, "heatmap": 1, "berita": 1, "sinyal": 1 },
     "1D": {
-      "sub_sinyal": [
-        "susunan_ma",
-        "harga_vs_ma25",
-        "supertrend"
-      ],
+      "sub_sinyal": ["susunan_ma", "harga_vs_ma25", "supertrend"],
       "cara": "tiap sub-sinyal = 1/3 suara. bullish -> Long, bearish -> Short, campur -> 1/2:1/2"
     },
     "4H": {
-      "sub_sinyal": [
-        "susunan_ma",
-        "harga_vs_ma25",
-        "rsi12_vs_50"
-      ],
+      "sub_sinyal": ["susunan_ma", "harga_vs_ma25", "rsi12_vs_50"],
       "cara": "sama dengan 1D"
     },
     "15m": {
@@ -58,143 +34,48 @@
       "lainnya": "1/2:1/2",
       "syarat": "hanya dihitung kalau searah 1D, kalau melawan -> 1/2:1/2"
     },
-    "heatmap": {
-      "input": "manual",
-      "cara": "kolam terbesar/terdekat atas -> Long (magnet), bawah -> Short"
-    },
-    "berita": {
-      "input": "manual",
-      "pilihan": [
-        "tidak ada",
-        "katalis long",
-        "katalis short",
-        "veto risiko",
-        "makro <=4 jam"
-      ]
-    },
-    "sinyal": {
-      "input": "manual",
-      "pilihan": [
-        "tidak ada",
-        "long",
-        "short"
-      ]
-    },
+    "heatmap": { "input": "manual", "cara": "kolam terbesar/terdekat atas -> Long (magnet), bawah -> Short" },
+    "berita": { "input": "manual", "pilihan": ["tidak ada", "katalis long", "katalis short", "veto risiko", "makro <=4 jam"] },
+    "sinyal": { "input": "manual", "pilihan": ["tidak ada", "long", "short"] },
     "pembulatan_peluang": 5
   },
+
   "mode": {
     "_catatan": "Desk: ?m=swing | ?m=scalp. Radar: radar.html. Skill wajib tulis mode di baris kedua verdict.",
-    "sesi_wib": {
-      "asia": [
-        9,
-        15
-      ],
-      "eu_us": [
-        15,
-        23
-      ],
-      "di_luar": "SCALP tidak diberikan, tawarkan SWING"
-    },
+    "sesi_wib": { "asia": [9, 15], "eu_us": [15, 23], "di_luar": "SCALP tidak diberikan, tawarkan SWING" },
     "swing": {
-      "tf": [
-        "1d",
-        "4h",
-        "15m"
-      ],
+      "tf": ["1d", "4h", "15m"],
       "sub": {
-        "SWING_1D": {
-          "syarat": "1D susunan MA penuh + Supertrend searah + 4H searah",
-          "tahan": "2-7 hari",
-          "cek": "close 1D 07:00 WIB"
-        },
-        "SWING_4H": {
-          "syarat": "4H susunan MA penuh + 1D condong searah (Supertrend + harga vs MA25)",
-          "tahan": "4 jam - 2 hari",
-          "cek": "close 4H"
-        }
+        "SWING_1D": { "syarat": "1D susunan MA penuh + Supertrend searah + 4H searah", "tahan": "2-7 hari", "cek": "close 1D 07:00 WIB" },
+        "SWING_4H": { "syarat": "4H susunan MA penuh + 1D condong searah (Supertrend + harga vs MA25)", "tahan": "4 jam - 2 hari", "cek": "close 4H" }
       },
-      "juri_bobot": {
-        "1D": 3,
-        "4H": 2,
-        "15m": 1,
-        "heatmap_1w": 1,
-        "berita": 1,
-        "sinyal": 1
-      },
+      "juri_bobot": { "1D": 3, "4H": 2, "15m": 1, "heatmap_1w": 1, "berita": 1, "sinyal": 1 },
       "tangga_tp": 5
     },
     "scalp": {
-      "tf": [
-        "1h",
-        "15m",
-        "5m"
-      ],
+      "tf": ["1h", "15m", "5m"],
       "konteks": "4h",
-      "juri_bobot": {
-        "1H": 2,
-        "15m": 3,
-        "5m": 1,
-        "heatmap": 1,
-        "berita": 1,
-        "sinyal": 1
-      },
+      "juri_bobot": { "1H": 2, "15m": 3, "5m": 1, "heatmap": 1, "berita": 1, "sinyal": 1 },
       "filter_konteks_4h": "4H berlawanan -> maks SIAP, size 1/2",
       "filter_btc": "BTC 1H berlawanan -> size 1/2",
       "entry_maks_jarak_pct": 0.5,
       "sl": "di luar swing 15m terdekat + buffer 0.2%",
-      "tp": {
-        "TP1": "level 15m/1H terdekat, kira-kira 0.6x gerak rata-rata per jam sesi",
-        "TP2": "opsional, 1x gerak per jam"
-      },
+      "tp": { "TP1": "level 15m/1H terdekat, kira-kira 0.6x gerak rata-rata per jam sesi", "TP2": "opsional, 1x gerak per jam" },
       "rr_tp1_min": 1.2,
-      "time_stop_menit": [
-        45,
-        60
-      ],
+      "time_stop_menit": [45, 60],
       "batal": "close 15m",
       "listing_baru_hari": 14,
       "listing_baru_size": 0.5,
       "makro_tunggu_menit": 60,
       "stop_sebelum_wib": "23:00"
-    },
-    "harian": {
-      "_catatan": "Desk ?m=harian. Tahan 1-6 jam, tutup sebelum tidur. 4H arah + 1H entry + 15m konfirmasi. Target dibatasi sisa jatah gerak hari ini (habit).",
-      "tf": [
-        "4h",
-        "1h",
-        "15m"
-      ],
-      "juri_bobot": {
-        "4H": 3,
-        "1H": 2,
-        "15m": 1,
-        "heatmap": 1,
-        "berita": 1,
-        "sinyal": 1
-      },
-      "tahan_maks_jam": 6,
-      "stop_wib": 22,
-      "buka_baru_sampai_wib": 21,
-      "min_sisa_menit": 90,
-      "tp_maks_x_sisa": 1.2,
-      "zona_pct": 0.7,
-      "sl_buffer_pct": 0.25,
-      "tp": "TP1 tutup 50% + TP2 close all (TP2 dipangkas ke sisa jatah hari ini)",
-      "batal": "close 1H"
     }
   },
+
   "filter": {
     "rem_pump": {
-      "aktif_jika": {
-        "naik_kali_7h": 5,
-        "turun_pct_7h": 80,
-        "dan_tidak_ada_katalis": true
-      },
+      "aktif_jika": { "naik_kali_7h": 5, "turun_pct_7h": 80, "dan_tidak_ada_katalis": true },
       "efek": "searah gerakan maks TUNGGU, tanpa limit searah",
-      "mati_jika": {
-        "koreksi_dari_puncak_pct": 50,
-        "atau_katalis_ditemukan": true
-      }
+      "mati_jika": { "koreksi_dari_puncak_pct": 50, "atau_katalis_ditemukan": true }
     },
     "btc": {
       "khusus": "altcoin",
@@ -210,219 +91,57 @@
         "rsi12_4h_bawah": 30
       },
       "efek": "suara 4H + heatmap pindah ke lawan tren; searah tren maks TUNGGU",
-      "mati_jika": {
-        "funding_pct_8h_di_bawah": 0.03,
-        "atau_kolam_lawan_tersapu": true
-      }
+      "mati_jika": { "funding_pct_8h_di_bawah": 0.03, "atau_kolam_lawan_tersapu": true }
     }
   },
+
   "jejak_bandar": {
     "cek1_kolam_belum_disapu_pct": 3,
-    "cek3_keramaian": {
-      "funding_pct_8h": 0.03,
-      "funding_z": 2,
-      "oi_naik": true,
-      "harga_stagnan_pct": 1
-    },
-    "cek4_level_jelas": [
-      "angka bulat",
-      "high/low 24H",
-      "double top/bottom"
-    ],
+    "cek3_keramaian": { "funding_pct_8h": 0.03, "funding_z": 2, "oi_naik": true, "harga_stagnan_pct": 1 },
+    "cek4_level_jelas": ["angka bulat", "high/low 24H", "double top/bottom"],
     "cek5_btc_4h_melawan": true,
     "netral_jika_jejak_kurang_dari": 2,
     "efek_cek1_plus_cek3": "MASUK turun ke SIAP"
   },
+
   "struktur": {
     "pivot_bar_kiri_kanan": 3,
     "zona_toleransi_pct": 1.0,
-    "sumber_atap_lantai": [
-      "pivot 4H terdekat",
-      "MA25 4H",
-      "MA99 4H",
-      "high/low 24H"
-    ],
+    "sumber_atap_lantai": ["pivot 4H terdekat", "MA25 4H", "MA99 4H", "high/low 24H"],
     "sapuan": "ekor menembus pivot/kolam lalu close balik di dalam"
   },
-  "sr": {
-    "_catatan": "Zona S/R = titik keseimbangan (multiple rejection). Pantul sah = ekor masuk zona, close balik di sisi asal, lalu menjauh >= away x ATR. Grade: >=3 kuat, 2 sedang, <=1 lemah, flip (pernah S & R) naik 1 tingkat. MASUK hanya di zona sedang/kuat.",
-    "swing": {
-      "tf": "4h",
-      "look": 200,
-      "piv": 3,
-      "atrW": 0.35,
-      "minPct": 0.15,
-      "gap": 3,
-      "away": 1,
-      "recent": 30,
-      "flipBars": 18,
-      "maxDist": 15,
-      "base": {
-        "tf": "15m",
-        "bars": 6,
-        "atrX": 2,
-        "maxPct": 1.0,
-        "retest": 16,
-        "nearPct": 0.5
-      }
-    },
-    "scalp": {
-      "tf": "1h",
-      "look": 240,
-      "piv": 3,
-      "atrW": 0.4,
-      "minPct": 0.1,
-      "gap": 3,
-      "away": 1,
-      "recent": 24,
-      "flipBars": 12,
-      "maxDist": 5,
-      "base": {
-        "tf": "5m",
-        "bars": 6,
-        "atrX": 2,
-        "maxPct": 0.6,
-        "retest": 18,
-        "nearPct": 0.3
-      }
-    },
-    "harian": {
-      "tf": "1h",
-      "look": 240,
-      "piv": 3,
-      "atrW": 0.4,
-      "minPct": 0.12,
-      "gap": 3,
-      "away": 1,
-      "recent": 24,
-      "flipBars": 12,
-      "maxDist": 8,
-      "base": {
-        "tf": "15m",
-        "bars": 6,
-        "atrX": 2,
-        "maxPct": 0.8,
-        "retest": 16,
-        "nearPct": 0.4
-      }
-    }
-  },
+
   "label": {
-    "MASUK": {
-      "peluang_min": 70,
-      "di_zona": true,
-      "konfirmasi_15m": true,
-      "rr_tp2_min": 1.5
-    },
-    "SIAP": {
-      "peluang_min": 70,
-      "di_zona": false
-    },
-    "TUNGGU": {
-      "peluang_min": 55,
-      "peluang_maks": 69,
-      "atau": "1D vs 4H konflik"
-    },
-    "SKIP": {
-      "peluang_maks": 54,
-      "atau_rr_tp2_di_bawah": 1,
-      "atau": "data inti tidak ada"
-    },
-    "tengah_range_maks": "SIAP",
-    "zona_lemah_maks": "SIAP"
+    "MASUK": { "peluang_min": 70, "di_zona": true, "konfirmasi_15m": true, "rr_tp2_min": 1.5 },
+    "SIAP": { "peluang_min": 70, "di_zona": false },
+    "TUNGGU": { "peluang_min": 55, "peluang_maks": 69, "atau": "1D vs 4H konflik" },
+    "SKIP": { "peluang_maks": 54, "atau_rr_tp2_di_bawah": 1, "atau": "data inti tidak ada" },
+    "tengah_range_maks": "SIAP"
   },
+
   "rencana": {
-    "entry": {
-      "E1": "level reaksi terdekat di sisi zona (sebelum kolam)",
-      "E2": "tengah zona",
-      "porsi": [
-        50,
-        50
-      ]
-    },
+    "entry": { "E1": "level reaksi terdekat di sisi zona (sebelum kolam)", "E2": "tengah zona", "porsi": [50, 50] },
     "sl": "di luar atap/lantai + di luar kolam terdekat + buffer",
     "sl_buffer_pct": 0.3,
-    "tp": {
-      "TP1": "struktur/kolam berikutnya",
-      "TP2": "struktur/kolam setelahnya"
-    },
-    "breakdown": {
-      "peluang_min": 75,
-      "syarat": "1D+4H searah",
-      "offset_pct": 0.3,
-      "size": 0.5
-    },
-    "scalp": {
-      "syarat": "15m melawan 1D/4H + TP dekat + rr>=1",
-      "size": 0.5,
-      "tp": 1
-    },
-    "agresif": {
-      "di_label": "SIAP",
-      "size": 0.5
-    },
+    "tp": { "TP1": "struktur/kolam berikutnya", "TP2": "struktur/kolam setelahnya" },
+    "breakdown": { "peluang_min": 75, "syarat": "1D+4H searah", "offset_pct": 0.3, "size": 0.5 },
+    "scalp": { "syarat": "15m melawan 1D/4H + TP dekat + rr>=1", "size": 0.5, "tp": 1 },
+    "agresif": { "di_label": "SIAP", "size": 0.5 },
     "size_rumus": "Size = (Saldo x risiko%) / jarak SL%",
     "leverage_maks_rumus": "floor(80 / jarak SL%)",
-    "saran_tp_B_jika_semua": [
-      "peluang>=70",
-      "searah 1D",
-      "tanpa kolam antara TP1-TP2",
-      "rr_tp2>=1.5",
-      "tanpa makro 24 jam"
-    ],
-    "tangga_alokasi_default": [
-      35,
-      30,
-      20,
-      10,
-      5
-    ],
-    "tangga_alokasi_ada_kolam": [
-      50,
-      25,
-      15,
-      7,
-      3
-    ]
+    "saran_tp_B_jika_semua": ["peluang>=70", "searah 1D", "tanpa kolam antara TP1-TP2", "rr_tp2>=1.5", "tanpa makro 24 jam"],
+    "tangga_alokasi_default": [35, 30, 20, 10, 5],
+    "tangga_alokasi_ada_kolam": [50, 25, 15, 7, 3]
   },
+
   "kelola": {
     "aksi": [
-      {
-        "progres_R_min": 0.5,
-        "aksi": "SL ke sedikit di luar BE"
-      },
-      {
-        "progres_R_min": 1.0,
-        "atau_pnl_pct": 50,
-        "aksi": "tutup sebagian sesuai tangga + SL ke BE"
-      },
-      {
-        "event": "TP1 kena",
-        "aksi": "SL ke BE"
-      },
-      {
-        "event": "TPn kena",
-        "aksi": "SL ke TP sebelumnya"
-      }
+      { "progres_R_min": 0.5, "aksi": "SL ke sedikit di luar BE" },
+      { "progres_R_min": 1.0, "atau_pnl_pct": 50, "aksi": "tutup sebagian sesuai tangga + SL ke BE" },
+      { "event": "TP1 kena", "aksi": "SL ke BE" },
+      { "event": "TPn kena", "aksi": "SL ke TP sebelumnya" }
     ],
-    "cek_wajib": [
-      "SL salah ketik (>1.5x / <0.67x harga / sisi salah)",
-      "SL kosong",
-      "rugi SL > 5% saldo",
-      "Liq sebelum SL",
-      "order lawan arah menggantung"
-    ],
+    "cek_wajib": ["SL salah ketik (>1.5x / <0.67x harga / sisi salah)", "SL kosong", "rugi SL > 5% saldo", "Liq sebelum SL", "order lawan arah menggantung"],
     "sl_tangga_min_jarak_pct": 0.5
-  },
-  "habit": {
-    "_catatan": "Profil koin dari candle 1 jam, hari WIB 00:00-24:00. Konteks, bukan sinyal. Range != naik.",
-    "hari": 30,
-    "min_hari": 14,
-    "hari_besar_pct": 20,
-    "jam_aktif_wib": [
-      9,
-      22
-    ],
-    "blok_jam": 3
   }
 }
