@@ -79,7 +79,7 @@ details{margin-top:24px}summary{cursor:pointer;font-size:12px;font-weight:600;co
 
   <div class="foot">
     Pair yang dipindai: 60 USDT-M perpetual dengan volume 24 jam terbesar (≥ $20M) + maks 10 listing baru ≤ 14 hari (≥ $5M).<br>
-    Skor SCALP = 55% gerak/jam di sesi + 25% lonjakan volume 1 jam + 20% perubahan OI 4 jam (peringkat relatif antar-pair).<br>
+    Skor SCALP = 55% gerak/jam di sesi + 25% lonjakan volume 1 jam + 20% perubahan OI 4 jam (peringkat relatif antar-pair); −10 kalau jatah harian ≥60% terpakai, −25 kalau ≥200% (⏭ sudah lari), −30 kalau karakter berubah (range hari ini ≥5× biasa), −15 kalau funding ekstrem searah condong, +10 kalau dekat zona S/R 1H sedang/kuat (≤1,5%). Yang ⏭ selalu diurut di bawah.<br>Gerak/jam = yang lebih besar antara rata-rata jam yang sama 7 hari dan 3 jam terakhir.<br>
     Skor SWING HARIAN = 35% range harian median 30 hari (peringkat) + 30% sisa jatah hari ini + 20% dekat MA25 1H + 15% porsi gerak di jam 09–22; dikurangi kalau habis pump, BTC 4H melawan, RSI 1H ekstrem, atau jatah hari ini hampir habis.<br>
     🧬 Habit = dihitung dari candle 1 jam ±30 hari (hari WIB 00:00–24:00). Range ≠ naik: range 25% bisa naik bisa turun. Habit = konteks, bukan sinyal masuk.<br>
     Skor SWING = searah 1D+4H, dekat MA25 4H, RSI 4H belum ekstrem, OI naik, funding tidak rame; dikurangi kalau dekat atap/lantai 30 hari, habis pump, atau BTC melawan.<br>
@@ -150,6 +150,38 @@ function habitLine(h){
   return`🧬 ${h.n} hari: range harian median ${pc(h.med)} (naik dari open ${pc(h.up)} · turun ${pc(h.dn)}) · ${h.big}/${h.n} hari ≥${Math.round(HB.besar*100)}% · hijau ${h.green}/${h.n} · high sering ${hbBlk(h.hiAt)} (${h.hiAt.n}x) · low sering ${hbBlk(h.loAt)} (${h.loAt.n}x) WIB · ${Math.round((h.aktif??0)*100)}% gerak di jam 09–22`+(h.tod?` · hari ini terpakai ${pc(h.tod.range)} (${Math.round((h.used??0)*100)}% jatah, sisa ±${pc(h.sisa)}) · ${pc(h.tod.fromLow)} dari low hari ini`:'');
 }
 
+// ---------- S/R ZONA 1H (logika sama dengan Desk, setelan scalp) ----------
+// Zona = area tempat harga berkali-kali memantul. Pantul sah = ekor masuk zona, close balik di sisi asal, lalu menjauh ≥1 ATR.
+// Grade: ≥3 pantul kuat · 2 sedang · ≤1 lemah · pernah jadi S dan R (flip) naik 1 tingkat.
+const SRO={look:240,piv:3,atrW:0.4,minPct:0.1,gap:3,away:1,maxDist:5};
+function srZonesR(K,price){
+  const o=SRO;if(!K||K.length<o.piv*2+20)return[];
+  const iL=K.length-1,from=Math.max(1,iL-o.look+1);
+  const tr=K.map((x,j)=>j?Math.max(x.h-x.l,Math.abs(x.h-K[j-1].c),Math.abs(x.l-K[j-1].c)):x.h-x.l),atr=rma(tr,14)[iL];if(atr==null)return[];
+  const w=Math.max(atr*o.atrW,price*o.minPct/100),n=o.piv,pts=[];
+  for(let i=Math.max(n,from);i<=iL-n;i++){let ph=true,pl=true;
+    for(let j=1;j<=n;j++){if(K[i].h<=K[i-j].h||K[i].h<K[i+j].h)ph=false;if(K[i].l>=K[i-j].l||K[i].l>K[i+j].l)pl=false;}
+    if(ph)pts.push(K[i].h);if(pl)pts.push(K[i].l);}
+  if(!pts.length)return[];pts.sort((a,b)=>a-b);
+  let cl=[];for(const v of pts){const c=cl[cl.length-1];if(c&&v-c.hi<=w&&v-c.lo<=w*3){c.hi=v;c.np++;}else cl.push({lo:v,hi:v,np:1});}
+  cl=cl.map(c=>{if(c.hi-c.lo<w){const m=(c.lo+c.hi)/2;return{lo:m-w/2,hi:m+w/2,np:c.np};}return c;});
+  const mg=[];for(const c of cl){const p=mg[mg.length-1];if(p&&c.lo-p.hi<=w*.8&&Math.max(p.hi,c.hi)-p.lo<=w*3){p.hi=Math.max(p.hi,c.hi);p.np+=c.np;}else mg.push({...c});}
+  return mg.map(z=>{const ev=[];let side=null;
+    for(let i=from;i<=iL;i++){const b=K[i],s=b.c>z.hi?1:b.c<z.lo?-1:0,touch=b.h>=z.lo&&b.l<=z.hi;
+      let away=false;if(touch&&side!=null&&s!==0&&s===side){const end=Math.min(iL,i+o.gap*3);
+        for(let j=i;j<=end&&!away;j++){if(s===1?K[j].h-z.hi>=atr*o.away:z.lo-K[j].l>=atr*o.away)away=true;if(s===1?K[j].c<z.lo:K[j].c>z.hi)break;}}
+      if(away){const t=s===1?'S':'R',pv=ev[ev.length-1];if(!(pv&&pv.t===t&&i-pv.i<=o.gap))ev.push({t,i});else pv.i=i;}
+      if(s!==0)side=s;}
+    const nS=ev.filter(e=>e.t==='S').length,nR=ev.filter(e=>e.t==='R').length,touches=ev.length,flip=nS>0&&nR>0;
+    let g=touches>=3?2:touches===2?1:0;if(flip&&g<2)g++;
+    const role=price>z.hi?'S':price<z.lo?'R':'IN',dist=role==='S'?(price-z.hi)/price:role==='R'?(z.lo-price)/price:0;
+    return{lo:z.lo,hi:z.hi,touches,flip,g,grade:['lemah','sedang','kuat'][g],role,dist};
+  }).filter(z=>z.g>=1&&z.dist<=o.maxDist/100);
+}
+function nearZone(list,dir){
+  const ok=z=>dir==='Long'?z.role!=='R':dir==='Short'?z.role!=='S':true;
+  return list.filter(ok).sort((a,b)=>a.dist-b.dist)[0]||null;}
+
 // ---------- data ----------
 async function j(p){if(DEMO)return mock(p);const r=await fetch(API+p);if(!r.ok)throw new Error(r.status+' '+p.split('?')[0]);return r.json();}
 async function pool(items,n,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length){const k=i++;try{out[k]=await fn(items[k]);}catch(e){out[k]={err:e.message};}}}));return out;}
@@ -200,6 +232,12 @@ function metrics(r,d,f,now){
   const w=d1.slice(-30);out.hi30=Math.max(...w.map(x=>x.h));out.lo30=Math.min(...w.map(x=>x.l));
   out.dist25=out.s4.m25?p/out.s4.m25-1:null;
   out.hb=habit(d.h1all,now,p);
+  // gerak 3 jam terakhir: buat koin yang barusan ganti karakter, rata-rata 7 hari jadi menyesatkan
+  {const r3=h1.slice(-3);out.rec3=r3.length?r3.reduce((s,x)=>s+(x.h-x.l)/x.o,0)/r3.length:null;}
+  out.zones=srZonesR(h1,p);
+  // karakter berubah = range hari ini ≥ 5× range harian biasanya → habit 30 hari tidak berlaku
+  out.chgChar=!!(out.hb&&out.hb.ok&&out.hb.tod&&out.hb.med>0&&out.hb.tod.range>=5*out.hb.med);
+  out.fX=f==null?0:f<=-0.001?-1:f>=0.001?1:0;
   out.rsi1=rsi(c1,12)[c1.length-1];out.dist25h=out.s1.m25?p/out.s1.m25-1:null;
   out.isNew=r.ageD<=14;out.pump=Math.abs(r.chg)>=0.3;out.rem=out.chg7!=null&&out.chg7>=4;
   return out;
@@ -216,18 +254,34 @@ function render(rows,now,stat){
   // SCALP
   const sc=rows.filter(r=>r.ses[sk]!=null&&r.s!=='BTCUSDT');
   const a=prank(sc,r=>r.ses[sk]),b=prank(sc,r=>r.vs??0),c=prank(sc,r=>Math.abs(r.oi4??0));
-  sc.forEach((r,i)=>{r.scS=Math.round(100*(.55*a[i]+.25*b[i]+.20*c[i]));
+  sc.forEach((r,i)=>{let s=100*(.55*a[i]+.25*b[i]+.20*c[i]);
     const up=r.s1.st==='up'&&r.s4.m25&&r.p>r.s4.m25,dn=r.s1.st==='dn'&&r.s4.m25&&r.p<r.s4.m25;
     r.scDir=up?'Long':dn?'Short':'dua arah';
     r.rel=r.allR?r.ses[sk]/r.allR:null;
-    r.scWhy=`gerak ±${nf(r.ses[sk]*100,2)}%/jam di ${ses.n} · TP wajar ±${nf(r.ses[sk]*60,2)}% · volume 1J ${nf(r.vs,1)}x rata-rata`;
+    // gerak efektif = yang lebih besar antara rata-rata jam yang sama 7 hari dan 3 jam terakhir
+    r.eff=Math.max(r.ses[sk]??0,r.rec3??0);r.effLive=(r.rec3??0)>(r.ses[sk]??0)*1.3;
+    r.scWhy=`gerak ±${nf(r.eff*100,2)}%/jam${r.effLive?' (3 jam terakhir, lebih liar dari biasanya)':' di '+ses.n} · TP wajar ±${nf(r.eff*60,2)}% · volume 1J ${nf(r.vs,1)}x rata-rata`;
     r.hbTag=r.hb&&r.hb.ok?`🧬 ±${nf(r.hb.med*100,1)}%/hari · terpakai ${Math.round((r.hb.used??0)*100)}%`:'🧬 data kurang';
-    r.scTags=[];if(r.rel!=null&&r.rel<0.7)r.scTags.push(['warn',`🌙 sepi ${nf(r.rel,1)}x normal · size ½`]);if(r.isNew)r.scTags.push(['new',`🆕 listing ${Math.max(1,Math.round(r.ageD))} hari · size ½`]);if(r.rem)r.scTags.push(['warn','🚧 naik ≥5x/7 hari']);else if(r.pump)r.scTags.push(['warn',`🧨 24J ${pc(r.chg,0)} · rawan squeeze`]);});
-  const scTop=[...sc].sort((x,y)=>y.scS-x.scS).slice(0,5);
+    r.scTags=[];r.lari=false;
+    const u=r.hb&&r.hb.ok?(r.hb.used??0):null;
+    // sudah lari: jatah harian kepakai ≥200% (atau karakter berubah) → bukan rekomendasi utama
+    if(r.chgChar){s-=30;r.lari=true;r.scTags.push(['warn',`🔄 karakter berubah (range hari ini ${nf(r.hb.tod.range/r.hb.med,1)}× biasa) · habit tidak berlaku`]);}
+    else if(u!=null&&u>=2){s-=25;r.lari=true;r.scTags.push(['warn',`⏭ sudah lari · jatah ${Math.round(u*100)}% terpakai`]);}
+    else if(u!=null&&u>=0.6){s-=10;r.scTags.push(['warn',`jatah ${Math.round(u*100)}% terpakai`]);}
+    // funding ekstrem (≥ ±0,1%/periode): kerumunan di satu sisi
+    if(r.fX===-1){r.scTags.push(['warn',`🧨 short kepenuhan · funding ${pc(r.f,3)} · jangan short`]);if(r.scDir==='Short')s-=15;}
+    if(r.fX===1){r.scTags.push(['warn',`🧨 long kepenuhan · funding ${pc(r.f,3)} · jangan long`]);if(r.scDir==='Long')s-=15;}
+    // lokasi: zona S/R 1H sedang/kuat dekat harga = sudah ada titik entry
+    r.zn=nearZone(r.zones||[],r.scDir);
+    if(r.zn&&r.zn.dist<=0.015){s+=r.scDir==='dua arah'?5:10;r.scTags.push(['tf',`🧱 ${r.zn.role==='IN'?'di dalam zona':r.zn.role==='S'?'dekat lantai':'dekat atap'} ${r.zn.grade} ${r.zn.touches}x ${fp(r.zn.lo)}–${fp(r.zn.hi)}`]);}
+    if(r.rel!=null&&r.rel<0.7)r.scTags.push(['warn',`🌙 sepi ${nf(r.rel,1)}x normal · size ½`]);if(r.isNew)r.scTags.push(['new',`🆕 listing ${Math.max(1,Math.round(r.ageD))} hari · size ½`]);if(r.rem)r.scTags.push(['warn','🚧 naik ≥5x/7 hari']);else if(r.pump)r.scTags.push(['warn',`🧨 24J ${pc(r.chg,0)} · rawan squeeze`]);
+    r.scS=Math.max(0,Math.min(100,Math.round(s)));});
+  // yang belum lari selalu di atas; yang sudah lari cuma pengisi kalau kurang dari 5
+  const scTop=[...sc].sort((x,y)=>(x.lari-y.lari)||(y.scS-x.scS)).slice(0,5);
   const sesState=sk==='now'?'dihitung dari data jam yang sama 7 hari terakhir (bukan tebakan jam dinding)':S.live?`sedang berjalan · sisa ${dur(endOf(sk,now)-now)}`:'dipilih manual, sesi tidak sedang berjalan';
   $('#hScalp').textContent=`⚡ SCALP · Top 5 · ${sk==='now'?ses.lab:'Sesi '+ses.lab}`;
   $('#nScalp').textContent=`${sk==='now'?'Jam ini':'Sesi '+ses.n}: ${sesState}. Tahan 15–60 menit (time-stop). Kolom "vs normal" = gerak di jendela ini dibanding rata-rata semua jam koin itu (<0,7x = sepi).`;
-  $('#scalp').innerHTML=scTop.length?`<table><thead><tr><th>#</th><th>Pair</th><th>Skor</th><th>Gerak/jam</th><th>vs normal</th><th>Vol 1J</th><th>OI 4J</th><th>24J</th><th>Condong</th><th>Catatan</th></tr></thead><tbody>${scTop.map((r,i)=>`<tr><td>${i+1}</td><td class="pair"><a href="futures-desk.html?s=${r.s}&m=scalp" target="_blank">${r.s}</a></td><td><span class="score ${r.scS>=75?'hi':r.scS<50?'lo':''}">${r.scS}</span></td><td>±${nf(r.ses[sk]*100,2)}%</td><td class="${(r.rel??1)<0.7?'s':(r.rel??1)>=1.2?'b':'n'}">${r.rel==null?'–':nf(r.rel,1)+'x'}</td><td>${nf(r.vs,1)}x</td><td class="${(r.oi4??0)>=0?'b':'s'}">${pc(r.oi4)}</td><td class="${r.chg>=0?'b':'s'}">${pc(r.chg)}</td><td class="${r.scDir==='Long'?'b':r.scDir==='Short'?'s':'n'}">${r.scDir}</td><td class="why">${r.scTags.map(t=>`<span class="tag ${t[0]}">${esc(t[1])}</span>`).join('')}<span class="tag hb">${esc(r.hbTag)}</span>${esc(r.scWhy)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Tidak ada pair dengan data sesi cukup.</div>';
+  $('#scalp').innerHTML=scTop.length?`<table><thead><tr><th>#</th><th>Pair</th><th>Skor</th><th>Gerak/jam</th><th>vs normal</th><th>Vol 1J</th><th>OI 4J</th><th>24J</th><th>Condong</th><th>Catatan</th></tr></thead><tbody>${scTop.map((r,i)=>`<tr><td>${i+1}</td><td class="pair">${r.lari?'⏭ ':''}<a href="futures-desk.html?s=${r.s}&m=scalp" target="_blank">${r.s}</a></td><td><span class="score ${r.scS>=75?'hi':r.scS<50?'lo':''}">${r.scS}</span></td><td>±${nf(r.eff*100,2)}%${r.effLive?' <span class="n">(3j)</span>':''}</td><td class="${(r.rel??1)<0.7?'s':(r.rel??1)>=1.2?'b':'n'}">${r.rel==null?'–':nf(r.rel,1)+'x'}</td><td>${nf(r.vs,1)}x</td><td class="${(r.oi4??0)>=0?'b':'s'}">${pc(r.oi4)}</td><td class="${r.chg>=0?'b':'s'}">${pc(r.chg)}</td><td class="${r.scDir==='Long'?'b':r.scDir==='Short'?'s':'n'}">${r.scDir}</td><td class="why">${r.scTags.map(t=>`<span class="tag ${t[0]}">${esc(t[1])}</span>`).join('')}<span class="tag hb">${esc(r.hbTag)}</span>${esc(r.scWhy)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Tidak ada pair dengan data sesi cukup.</div>';
 
   // SWING HARIAN (1–6 jam, tutup sebelum tidur)
   const tStop=Math.min(now+6*36e5,(()=>{const d=new Date(now+TZ);d.setUTCHours(22,0,0,0);return d.getTime()-TZ;})());
@@ -248,6 +302,8 @@ function render(rows,now,stat){
     if(L?r.rsi1>75:r.rsi1<25){s-=10;tags.push(['warn',`RSI 1H ${nf(r.rsi1,0)} ekstrem`]);}
     if(ad>0.03)tags.push(['warn','jauh dari MA25 1H · tunggu pullback']);
     if(r.isNew)tags.push(['new',`🆕 listing ${Math.max(1,Math.round(r.ageD))} hari · size ½`]);
+    if(r.chgChar){s-=30;tags.push(['warn','🔄 karakter berubah · habit tidak berlaku']);}
+    if(r.fX===(L?1:-1)){s-=15;tags.push(['warn',`🧨 ${L?'long':'short'} kepenuhan · funding ${pc(r.f,3)}`]);}
     r.hrS=Math.max(0,Math.min(100,Math.round(s)));r.hrTags=tags;
     r.hrWhy=`naik dari open ±${nf(h.up*100,1)}% · turun ±${nf(h.dn*100,1)}% · hijau ${h.green}/${h.n} hari · sisa jatah ±${nf(h.sisa*100,1)}% · ${nf(h.tod.fromLow*100,1)}% dari low hari ini · zona ≈ MA25 1H ${fp(r.s1.m25)}`;});
   const hrTop=[...hrC].sort((x,y)=>y.hrS-x.hrS).slice(0,5);
@@ -283,8 +339,8 @@ function render(rows,now,stat){
   L.push(`RADAR · ${wibFull(now)}`);
   L.push(`Scalp: ${ses.lab} · ${sesState}`);
   L.push(btcLine);
-  L.push(`\n[SCALP] tahan 15–60 mnt · time-stop · Desk: futures-desk.html?s=PAIR&m=scalp`);
-  scTop.forEach((r,i)=>L.push(`${i+1}. ${r.s} · skor ${r.scS} · gerak ±${nf(r.ses[sk]*100,2)}%/jam (${ses.n}, 7 hari, ${r.rel==null?'–':nf(r.rel,1)+'x normal'}) · vol 1J ${nf(r.vs,1)}x · OI 4J ${pc(r.oi4)} · 24J ${pc(r.chg)} · condong ${r.scDir}${r.scTags.length?' · '+r.scTags.map(t=>t[1]).join(' · '):''}\n   ${habitLine(r.hb)}`));
+  L.push(`\n[SCALP] tahan 15–60 mnt · time-stop · Desk: futures-desk.html?s=PAIR&m=scalp · ⏭ = sudah lari (jatah ≥200% / karakter berubah), bukan rekomendasi utama`);
+  scTop.forEach((r,i)=>L.push(`${i+1}. ${r.lari?'⏭ ':''}${r.s} · skor ${r.scS} · gerak ±${nf(r.eff*100,2)}%/jam (${r.effLive?'3 jam terakhir':ses.n+', 7 hari'}, ${r.rel==null?'–':nf(r.rel,1)+'x normal'}) · funding ${r.f==null?'–':pc(r.f,3)} · zona ${r.zn?`${r.zn.role==='IN'?'di dalam':r.zn.role} ${r.zn.grade} ${r.zn.touches}x ${fp(r.zn.lo)}–${fp(r.zn.hi)} (${r.zn.role==='IN'?'harga di dalam':pc(r.zn.role==='R'?r.zn.dist:-r.zn.dist,1)})`:'tidak ada dekat'} · vol 1J ${nf(r.vs,1)}x · OI 4J ${pc(r.oi4)} · 24J ${pc(r.chg)} · condong ${r.scDir}${r.scTags.length?' · '+r.scTags.map(t=>t[1]).join(' · '):''}\n   ${habitLine(r.hb)}`));
   if(!scTop.length)L.push('(kosong)');
   L.push(`\n[SWING HARIAN] tahan 1–6 jam · time-stop ${wib(tStop)} WIB${diLuar?' · ⚠️ di luar jam aktif / waktu kurang: cuma pantau':''} · Desk: futures-desk.html?s=PAIR&m=harian`);
   hrTop.forEach((r,i)=>L.push(`${i+1}. ${r.s} · ${r.hdir===1?'Long':'Short'} · skor ${r.hrS} · ke MA25 1H ${pc(r.dist25h)} · RSI1H ${nf(r.rsi1,0)}${r.hrTags.length?' · '+r.hrTags.map(t=>t[1]).join(' · '):''}\n   ${habitLine(r.hb)}`));

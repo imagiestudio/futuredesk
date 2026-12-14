@@ -293,6 +293,7 @@ async function load(){
     glb:`/futures/data/globalLongShortAccountRatio?${q}&period=${M.dp}&limit=${M.dl}`,tk:`/futures/data/takerlongshortRatio?${q}&period=${M.dp}&limit=${M.dl}`,
     btc:`/fapi/v1/klines?symbol=BTCUSDT&interval=${M.btc}&limit=200`};
   req.btc1d=`/fapi/v1/klines?symbol=BTCUSDT&interval=1d&limit=200`;
+  req.oiNow=`/fapi/v1/openInterest?${q}`;
   if(MODE==='scalp'){req.k4c=`/fapi/v1/klines?${q}&interval=4h&limit=120`;req.kd=`/fapi/v1/klines?${q}&interval=1d&limit=30`;}
   if(MODE==='harian')req.kd=`/fapi/v1/klines?${q}&interval=1d&limit=30`;
   req.kh=`/fapi/v1/klines?${q}&interval=1h&limit=1000`;
@@ -305,7 +306,8 @@ async function load(){
   DEC=decFor(kB[kB.length-1].c);
   if(kA)fillPanel(P1,kA,reset);fillPanel(P4,kB,reset);if(kC)fillPanel(P15,kC,reset);
   const ts=x=>Math.floor(x/1e3)+TZ;
-  const oi=D.oi?D.oi.map(x=>({t:ts(x.timestamp),v:+x.sumOpenInterestValue})):null;
+  const oi=D.oi?D.oi.map(x=>({t:ts(x.timestamp),ms:+x.timestamp,v:+x.sumOpenInterestValue})):null;
+  const oiNow=D.oiNow&&D.prem?+D.oiNow.openInterest*+D.prem.markPrice:null;
   if(oi){sOI.setData(oi.map(x=>({time:x.t,value:x.v})));cOI.timeScale().fitContent();}
   const fund=D.fund?D.fund.map(x=>({t:ts(x.fundingTime),v:+x.fundingRate})):null;
   if(fund){sF.setData(fund.map(x=>({time:x.t,value:x.v*100,color:x.v>=0?C.up:C.dn})));cF.timeScale().fitContent();}
@@ -318,7 +320,7 @@ async function load(){
   if(kb){sB.setData(kb.map(x=>({time:x.t,open:x.o,high:x.h,low:x.l,close:x.c})));const cb=kb.map(x=>x.c),tb=kb.map(x=>x.t);for(const n of [7,25,99])sBma[n].setData(ws(tb,sma(cb,n)));if(reset)cB.timeScale().setVisibleLogicalRange({from:kb.length-90,to:kb.length+3});}
   if(D.prem)lastNextFund=+D.prem.nextFundingTime;
   const HBk=D.kh?habit(kl(D.kh),Date.now(),D.prem?+D.prem.markPrice:null):null;
-  summarize(s,{kA,kB,kC,k4c,prem:D.prem,fund,oi,top,glb,tk,kb,hb:HBk});
+  summarize(s,{kA,kB,kC,k4c,prem:D.prem,fund,oi,oiNow,top,glb,tk,kb,hb:HBk});
   if(LAST&&LAST.s!==s)resetCoinInputs();
   LAST={s,mode:MODE,k1:kA,k4:kB,k15:kC,k4c,kd:D.kd?kl(D.kd):null,prem:D.prem,fund,oi,kb,kb1:D.btc1d?kl(D.btc1d):null,hb:HBk};renderVerdict();if(!DEMO)cekBerita(false);
 }
@@ -425,7 +427,7 @@ function drawSR(P,pack){
   pack.sup.forEach((z,i)=>put(z,'S'+(i+1),z.g===2?'#2ebd85':'#2ebd8588'));
   if(pack.inz)put(pack.inz,pack.inz.nS>=pack.inz.nR?'S0':'R0','#f0b90b');
 }
-function summarize(s,{kA,kB,kC,k4c,prem,fund,oi,top,glb,tk,kb,hb}){
+function summarize(s,{kA,kB,kC,k4c,prem,fund,oi,oiNow,top,glb,tk,kb,hb}){
   const M=MODES[MODE],[tA,tB,tC]=M.tf,[nA,nB,nC]=M.tf.map(t=>NM[t]),nD=NM[M.dp];
   const now=Date.now(),L=[],cards=[];const add=(t,v,l,tone)=>cards.push({t,v,l,tone});
   const mark=prem?+prem.markPrice:kB[kB.length-1].c;
@@ -499,7 +501,9 @@ function summarize(s,{kA,kB,kC,k4c,prem,fund,oi,top,glb,tk,kb,hb}){
     else if(pc<-T&&dN<-T){reg='harga turun + OI turun → long flush, bersih-bersih';tone='n';}
     L.push(`\n[OI] ${usd(oi[n-1].v)} · Δ${nD} ${pct(d1)} · Δ${span} ${pct(dN)} · harga Δ${span} ${pct(pc)}`);
     L.push(`     rezim: ${reg}`);
-    add('Open Interest',usd(oi[n-1].v)+' ('+pct(dN)+')',reg.split('→')[1]?.trim()||reg,tone);}
+    // data historis Binance cuma 1 titik per periode → Δ di atas baru berubah tiap ${nD}. OI live = angka detik ini.
+    if(oiNow){const dl=oiNow/oi[n-1].v-1;L.push(`     OI live ${usd(oiNow)} (${pct(dl)} sejak titik ${nD} terakhir ${wib(oi[n-1].ms)} WIB) · Δ historis di atas baru update tiap ${nD}`);}
+    add('Open Interest',usd(oiNow??oi[n-1].v)+' ('+pct(dN)+')',(oiNow?'live · ':'')+(reg.split('→')[1]?.trim()||reg),tone);}
   if(fund&&fund.length>10){const vals=fund.map(x=>x.v),mean=vals.reduce((a,b)=>a+b,0)/vals.length,sd=Math.sqrt(vals.reduce((a,b)=>a+(b-mean)**2,0)/vals.length);
     const cur=prem?+prem.lastFundingRate:vals[vals.length-1],z=sd>0?(cur-mean)/sd:0;
     let lab='normal',tone='n';if(z>=3){lab='EKSTREM positif → long kepenuhan, rawan diburu';tone='s';}else if(z>=2){lab='tinggi → long mulai rame';tone='s';}else if(z<=-3){lab='EKSTREM negatif → short kepenuhan, rawan squeeze';tone='b';}else if(z<=-2){lab='rendah → short mulai rame';tone='b';}
@@ -528,6 +532,7 @@ function mock(path){const u=new URL('https://x'+path),p=u.pathname,q=u.searchPar
   const walk=(n,start,vol)=>{let v=start;return Array.from({length:n},()=>(v*=1+(Math.random()-.5)*vol));};
   if(p.endsWith('/klines')){const iv=IV[q.get('interval')];const st=Math.floor(now/iv)*iv-(lim-1)*iv;let pr=btc?51000:0.1;
     return Array.from({length:lim},(_,i)=>{const o=pr,c=o*(1+(Math.random()-.5)*.04+.0015*Math.sin(i/15));const h=Math.max(o,c)*(1+Math.random()*.01),l=Math.min(o,c)*(1-Math.random()*.01);pr=c;return[st+i*iv,o,h,l,c,Math.random()*1e6,st+(i+1)*iv-1];});}
+  if(p.endsWith('/openInterest'))return{openInterest:String(4.1e7/(btc?51000:0.1))};
   if(p.endsWith('premiumIndex'))return{markPrice:btc?'51000':'0.1',lastFundingRate:'0.00012',nextFundingTime:Math.ceil(now/288e5)*288e5};
   if(p.endsWith('fundingRate'))return walk(lim,1,.6).map((v,i)=>({fundingTime:now-(lim-i)*288e5,fundingRate:(v-1)*.0003+.00005}));
   const ts=i=>Math.floor(now/H4)*H4-(lim-1-i)*H4;
@@ -538,7 +543,7 @@ function mock(path){const u=new URL('https://x'+path),p=u.pathname,q=u.searchPar
 // ===================== VERDICT ENGINE (TRIAL v2) =====================
 // Parameter default = rules.json v0.1. Kalau rules.json ada di repo, nilainya menimpa default ini.
 let RULES={
-  profil:{risiko_pct:5,leverage_default:10,leverage_aman_faktor:80,risiko_portofolio_maks_pct:10},
+  profil:{risiko_pct:3.75,leverage_default:10,leverage_aman_faktor:80,risiko_portofolio_maks_pct:10},
   juri:{bobot:{'1D':3,'4H':2,'15m':1,heatmap:1,berita:1,sinyal:1},bobot_scalp:{'1H':2,'15m':3,'5m':1,heatmap:1,berita:1,sinyal:1},bobot_harian:{'4H':3,'1H':2,'15m':1,heatmap:1,berita:1,sinyal:1},pembulatan_peluang:5},
   harian:{tahan_maks_jam:6,stop_wib:22,buka_baru_sampai_wib:21,min_sisa_menit:90,tp_maks_x_sisa:1.2,zona_pct:0.7,sl_buffer_pct:0.25},
   filter:{rem_pump:{naik_kali_7h:5,turun_pct_7h:80,koreksi_dari_puncak_pct:50},
@@ -552,7 +557,7 @@ let RULES={
 async function loadRules(){
   try{const r=await fetch('rules.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
     const p=j.profil||{},f=j.filter||{},jb=j.jejak_bandar||{},st=j.struktur||{},lb=j.label||{},rc=j.rencana||{},ju=j.juri||{};
-    Object.assign(RULES.profil,{risiko_pct:p.risiko_pct??5,leverage_default:p.leverage_default??10,leverage_aman_faktor:p.leverage_aman_faktor??80,risiko_portofolio_maks_pct:p.risiko_portofolio_maks_pct??10});
+    Object.assign(RULES.profil,{risiko_pct:p.risiko_pct??3.75,leverage_default:p.leverage_default??10,leverage_aman_faktor:p.leverage_aman_faktor??80,risiko_portofolio_maks_pct:p.risiko_portofolio_maks_pct??10});
     if(ju.bobot)RULES.juri.bobot=ju.bobot;
     const ms=j.mode&&j.mode.scalp;if(ms&&ms.juri_bobot)RULES.juri.bobot_scalp=ms.juri_bobot;
     const mh=j.mode&&j.mode.harian;if(mh){if(mh.juri_bobot)RULES.juri.bobot_harian=mh.juri_bobot;for(const k of Object.keys(RULES.harian))if(mh[k]!=null)RULES.harian[k]=mh[k];}if(ju.pembulatan_peluang)RULES.juri.pembulatan_peluang=ju.pembulatan_peluang;
@@ -662,6 +667,11 @@ function verdict(){
     const kol=d===1?I.hD:I.hU;
     if(kol!=null&&(d===1?kol<price&&kol>=E2*(1-Z):kol>price&&kol<=E2*(1+Z))){E2=d===1?Math.max(E2,kol*(1+buf)):Math.min(E2,kol*(1-buf));notes.push('E2 digeser sebelum kolam');}
     if(d===1&&E1<E2)E1=E2;if(d===-1&&E1>E2)E1=E2;
+    // jam 09–16 WIB: E1 maks 1,5% dari harga (biar ke-fill); level yang lebih dalam jadi E2
+    {const hW=wibHour(now);if(!SC&&hW>=9&&hW<16&&Math.abs(E1/price-1)>0.015){
+      const near=(d===1?[...supMin,...sup]:[...resMin,...res]).filter(v=>d===1?v<price&&v>=price*0.985:v>price&&v<=price*1.015).sort((a,b)=>d===1?b-a:a-b)[0];
+      E2=d===1?Math.min(E2,E1):Math.max(E2,E1);E1=near!=null?near*(1+d*0.0025):price*(1-d*0.01);
+      notes.push('E1 ditarik ≤1,5% dari harga (jam 09–16), level yang lebih dalam jadi E2');}}
     // SL: di luar level zona berikutnya / kolam
     const beyond=d===1?(sup[1]??zone*(1-2*Z)):(res[1]??zone*(1+2*Z));
     let slBase=d===1?Math.min(zone,kol!=null&&kol<zone&&(zone-kol)/zone<=R.jejak.kolam_pct/100?kol:zone):Math.max(zone,kol!=null&&kol>zone&&(kol-zone)/zone<=R.jejak.kolam_pct/100?kol:zone);
@@ -671,6 +681,9 @@ function verdict(){
     const nearX=SC?.0025:HR?.004:.006;if(d===1&&(slBase-beyond)/slBase<nearX)slBase=Math.min(slBase,beyond);if(d===-1&&(beyond-slBase)/slBase<nearX)slBase=Math.max(slBase,beyond);
     let SL=d===1?slBase*(1-buf):slBase*(1+buf);
     const minD=(atr4||0)*.5;if(Math.abs(E2-SL)<minD)SL=E2-d*minD;
+    // SL tidak boleh jatuh di dalam kolam heatmap lawan yang dekat (≤ kolam_pct dari harga): geser ke luarnya
+    if(kol!=null&&(d===1?kol<price&&(price-kol)/price<=R.jejak.kolam_pct/100&&SL>kol*(1-buf):kol>price&&(kol-price)/price<=R.jejak.kolam_pct/100&&SL<kol*(1+buf))){
+      SL=d===1?kol*(1-buf-.002):kol*(1+buf+.002);notes.push('SL digeser ke luar kolam heatmap');}
     // hindari angka bulat persis
     const mag=Math.pow(10,Math.floor(Math.log10(SL))-1);if(Math.abs(SL/mag-Math.round(SL/mag))<.05)SL=d===1?SL-mag*.3:SL+mag*.3;
     const entry=(E1+E2)/2;
@@ -696,6 +709,14 @@ function verdict(){
   if(HR&&P&&HBv&&HBv.ok&&HBv.tod){const lim=P.entry*(1+P.d*Math.max(HBv.sisa,0)),rk=Math.abs(P.entry-P.SL)||1e-12;
     if(P.d===1?P.TP2>lim&&lim>P.TP1:P.TP2<lim&&lim<P.TP1){P.TP2=lim;hrCut=true;}
     P.rr1=Math.abs(P.TP1-P.entry)/rk;P.rr2=Math.abs(P.TP2-P.entry)/rk;}
+  // TP tidak boleh menembus zona S/R sedang/kuat yang ada di jalurnya: TP dipotong ke tepi dekat zona itu
+  if(P){const blk=srAll.filter(z=>z.g>=1&&(P.d===1?z.role!=='S'&&z.lo>P.entry*1.002:z.role!=='R'&&z.hi<P.entry*.998));
+    const capTo=tp=>{const b=blk.filter(z=>P.d===1?z.lo<tp:z.hi>tp).sort((a,b)=>P.d===1?a.lo-b.lo:b.hi-a.hi)[0];return b?{v:P.d===1?b.lo*.998:b.hi*1.002,z:b}:null;};
+    const c1=capTo(P.TP1),c2=capTo(P.TP2);
+    if(c1){P.TP1=c1.v;notes.push(`TP1 dipotong sebelum zona ${c1.z.grade} ${zStr(c1.z)} (${c1.z.touches}x pantul)`);}
+    if(c2&&!c1){P.TP2=c2.v;notes.push(`TP2 dipotong sebelum zona ${c2.z.grade} ${zStr(c2.z)}`);}
+    if(c1)P.TP2=P.TP1;
+    const rk=Math.abs(P.entry-P.SL)||1e-12;P.rr1=Math.abs(P.TP1-P.entry)/rk;P.rr2=Math.abs(P.TP2-P.entry)/rk;}
   // konfirmasi 15m: cross searah atau sapuan
   let sweep=0;{const b=k15[i15],pl=pv15.L.filter(v=>v<b.o),ph=pv15.H.filter(v=>v>b.o);
     const nl=pl.length?Math.max(...pl):null,nh=ph.length?Math.min(...ph):null;
@@ -741,6 +762,8 @@ function verdict(){
   if(squeeze&&dir===squeeze)cap(`🧨 Filter squeeze aktif → tunggu sapuan ke kolam lawan`);
   if(rem&&dir===rem)cap(`🚧 Rem pump tanpa katalis: ${remTxt} → ${dir===1?'Long':'Short'} maks TUNGGU`);
   if(btcF&&btcF!==dir)cap(`🌊 BTC 1D+4H ${btcF===1?'bullish':'bearish'} → ${dir===1?'Long':'Short'} altcoin maks TUNGGU`);
+  if(fz!=null&&fz<=-3&&dir===-1)cap(`🧨 Funding ekstrem negatif (z ${nf(fz,1)}) → short kepenuhan, rawan squeeze · Short maks TUNGGU`);
+  if(fz!=null&&fz>=3&&dir===1)cap(`🧨 Funding ekstrem positif (z ${nf(fz,1)}) → long kepenuhan, rawan diburu · Long maks TUNGGU`);
   if(I.berita==='veto'&&dir===1)cap('❌ Berita risiko → Long maks TUNGGU');
   if(I.berita==='makro')cap(SC?'❌ Makro berdampak tinggi dekat → TUNGGU sampai 15 menit setelah rilis':'❌ Makro berdampak tinggi ≤4 jam → maks TUNGGU sampai 30 menit setelah rilis');
   // ---- khusus SCALP: sesi, konteks 4H, BTC 1H, listing baru ----
@@ -749,6 +772,7 @@ function verdict(){
     if(hN<5||hN>=RH.buka_baru_sampai_wib)cap(`🌙 Di luar jam aktif buka posisi (05:00–${RH.buka_baru_sampai_wib}:00) → jangan buka posisi baru, cukup PANTAU`);
     if(tStop-now<RH.min_sisa_menit*6e4&&label!=='SKIP'){label='SKIP';why.push(`waktu sebelum time-stop ${wib(tStop)} tinggal ${dur(tStop-now)} (<${RH.min_sisa_menit} mnt)`);}
     if(!HBv||!HBv.ok)warn.push(`🧬 Habit belum cukup data (${HBv?HBv.n:0} hari) → sisa jatah tidak dicek`);
+    else if(HBv.tod&&HBv.med>0&&HBv.tod.range>=5*HBv.med)cap(`🔄 Karakter koin berubah hari ini (range ${nf(HBv.tod.range/HBv.med,1)}× biasanya) → 🧬 sisa jatah tidak dipakai · maks TUNGGU`);
     else if(P&&HBv.tod&&label!=='SKIP'){const need=Math.abs(P.TP1/P.entry-1),lim=RH.tp_maks_x_sisa*HBv.sisa;
       if(need>lim){label='SKIP';why.push(`TP1 butuh ${nf(need*100,2)}% > sisa jatah hari ini ±${nf(HBv.sisa*100,2)}% (🧬 ${Math.round((HBv.used??0)*100)}% terpakai)`);}
       else if((HBv.used??0)>=0.9)cap(`🧬 Jatah gerak hari ini ${Math.round(HBv.used*100)}% terpakai → maks TUNGGU`);}
@@ -810,6 +834,7 @@ function fmtVerdict(V){
   if(label==='SIAP'&&V.whyT.length)L.push('🟡 Belum MASUK: '+V.whyT.join(' · '));
   if(P)L.push(`📐 R:R TP1 ${nf(P.rr1,2)} · TP2 ${nf(P.rr2,2)} · SL ${pc(P.SL,P.entry)} dari entry rata-rata`);
   for(const c of caps)L.push(c);
+  for(const n of (V.notes||[]))L.push('ℹ️ '+n);
   if(V.srFresh){const z=V.srFresh;L.push(`🔁 Zona ${zStr(z)} baru jebol ke ${z.fresh.d===1?'atas → sekarang lantai':'bawah → sekarang atap'} (close ${V.srTF} ${wib(z.fresh.t)} WIB) · tunggu retest, jangan kejar`);}
   for(const w of warn)L.push('⚠️ '+w);
   if(!I.saldo)L.push('⚠️ Saldo futures sekarang berapa? (isi di kotak Saldo)');
