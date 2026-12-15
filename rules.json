@@ -1,7 +1,7 @@
 {
   "_meta": {
     "name": "entry-decider rules",
-    "version": "0.2",
+    "version": "0.3",
     "source": "SKILL.md entry-decider v32 (mode SCALP/SWING) + futures-toolkit.md",
     "note": "Semua angka di sini = parameter. Ubah di file ini, mesin di Futures Desk ikut berubah tanpa ganti kode."
   },
@@ -58,6 +58,7 @@
       "juri_bobot": { "1H": 2, "15m": 3, "5m": 1, "heatmap": 1, "berita": 1, "sinyal": 1 },
       "filter_konteks_4h": "4H berlawanan -> maks SIAP, size 1/2",
       "filter_btc": "BTC 1H berlawanan -> size 1/2",
+      "pengaman": { "rem_pisau": true, "gugus_kolam": true, "buffer_kolam_pct": 0.2, "habis_sl_konfirmasi": 1, "habis_sl_stop": 2, "cross_bar": 3 },
       "entry_maks_jarak_pct": 0.5,
       "sl": "di luar swing 15m terdekat + buffer 0.2%",
       "tp": { "TP1": "level 15m/1H terdekat, kira-kira 0.6x gerak rata-rata per jam sesi", "TP2": "opsional, 1x gerak per jam" },

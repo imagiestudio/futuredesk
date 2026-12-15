@@ -86,14 +86,15 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
     <h2>Verdict otomatis <span class="modeln" id="vMode"></span> <span class="trial">TRIAL</span></h2>
   <div class="vf" id="vForm">
     <label>Saldo USDT<input id="vSaldo" inputmode="decimal" placeholder="120" style="width:90px"></label>
-    <label style="flex:1 1 360px">Tempel heatmap (dari Gemini)<input id="vHMPaste" placeholder="HEATMAP · atas 0.1111 besar · bawah 0.0950 sedang" style="width:100%;text-transform:none"></label>
-    <label>Kolam atas (harga)<input id="vHU" inputmode="decimal" placeholder="opsional"></label>
+    <label style="flex:1 1 360px">Tempel heatmap (dari Gemini)<input id="vHMPaste" placeholder="HEATMAP · atas 0.1111 besar · bawah 0.0950-0.0930 sedang" style="width:100%;text-transform:none"></label>
+    <label>Kolam atas (harga / rentang)<input id="vHU" placeholder="0.111 atau 0.111-0.114"></label>
     <label>Besar<select id="vHUs"><option value="1">kecil</option><option value="2" selected>sedang</option><option value="3">besar</option></select></label>
-    <label>Kolam bawah (harga)<input id="vHD" inputmode="decimal" placeholder="opsional"></label>
+    <label>Kolam bawah (harga / rentang)<input id="vHD" placeholder="0.095 atau 0.095-0.093"></label>
     <label>Besar<select id="vHDs"><option value="1">kecil</option><option value="2" selected>sedang</option><option value="3">besar</option></select></label>
     <label>Berita<select id="vBerita"><option value="none">belum dicek</option><option value="aman">aman</option><option value="long">katalis Long</option><option value="short">katalis Short</option><option value="veto">risiko (hack/delist)</option><option value="makro">makro ≤4 jam</option></select></label>
     <button id="vNewsBtn" style="align-self:flex-end">Cek berita</button>
     <label>Sinyal<select id="vSinyal"><option value="none">tidak ada</option><option value="long">Long</option><option value="short">Short</option></select></label>
+    <label>Kena SL koin ini hari ini<select id="vSLn"><option value="0">belum</option><option value="1">1x</option><option value="2">2x atau lebih</option></select></label>
   </div>
   <div class="vbar">
     <button class="pri" id="vCopy">Copy verdict</button>
@@ -281,7 +282,7 @@ async function load(){
   if(D.prem)lastNextFund=+D.prem.nextFundingTime;
   summarize(s,{kA,kB,kC,k4c,prem:D.prem,fund,oi,top,glb,tk,kb});
   if(LAST&&LAST.s!==s)resetCoinInputs();
-  LAST={s,mode:MODE,k1:kA,k4:kB,k15:kC,k4c,kd:D.kd?kl(D.kd):null,prem:D.prem,fund,oi,kb,kb1:D.btc1d?kl(D.btc1d):null};renderVerdict();if(!DEMO)cekBerita(false);
+  LAST={s,mode:MODE,k1:kA,k4:kB,k15:kC,k4c,kd:D.kd?kl(D.kd):null,prem:D.prem,fund,oi,kb,kb1:D.btc1d?kl(D.btc1d):null};syncSL(s);renderVerdict();if(!DEMO)cekBerita(false);
 }
 
 // ---------- ringkasan ----------
@@ -385,6 +386,7 @@ let RULES={
   filter:{rem_pump:{naik_kali_7h:5,turun_pct_7h:80,koreksi_dari_puncak_pct:50},
     squeeze:{candle_1d_pct:30,gerak_2hari_pct:50,funding_pct_8h:0.05,rsi_atas:70,rsi_bawah:30}},
   jejak:{kolam_pct:3,funding_pct_8h:0.03,funding_z:2,oi_naik_pct:1,harga_stagnan_pct:1},
+  scalp:{rem_pisau:true,gugus_kolam:true,buffer_kolam_pct:0.2,habis_sl_konfirmasi:1,habis_sl_stop:2,cross_bar:3},
   struktur:{pivot:3,zona_pct:1.0},
   label:{masuk:70,tunggu:55,rr_masuk:1.5,rr_skip:1},
   rencana:{sl_buffer_pct:0.3,breakdown_min:75,breakdown_offset_pct:0.3}
@@ -394,7 +396,7 @@ async function loadRules(){
     const p=j.profil||{},f=j.filter||{},jb=j.jejak_bandar||{},st=j.struktur||{},lb=j.label||{},rc=j.rencana||{},ju=j.juri||{};
     Object.assign(RULES.profil,{risiko_pct:p.risiko_pct??5,leverage_default:p.leverage_default??10,leverage_aman_faktor:p.leverage_aman_faktor??80,risiko_portofolio_maks_pct:p.risiko_portofolio_maks_pct??10});
     if(ju.bobot)RULES.juri.bobot=ju.bobot;
-    const ms=j.mode&&j.mode.scalp;if(ms&&ms.juri_bobot)RULES.juri.bobot_scalp=ms.juri_bobot;if(ju.pembulatan_peluang)RULES.juri.pembulatan_peluang=ju.pembulatan_peluang;
+    const ms=j.mode&&j.mode.scalp;if(ms&&ms.juri_bobot)RULES.juri.bobot_scalp=ms.juri_bobot;if(ms&&ms.pengaman)Object.assign(RULES.scalp,ms.pengaman);if(ju.pembulatan_peluang)RULES.juri.pembulatan_peluang=ju.pembulatan_peluang;
     const rp=f.rem_pump?.aktif_jika||{};Object.assign(RULES.filter.rem_pump,{naik_kali_7h:rp.naik_kali_7h??5,turun_pct_7h:rp.turun_pct_7h??80,koreksi_dari_puncak_pct:f.rem_pump?.mati_jika?.koreksi_dari_puncak_pct??50});
     const sq=f.squeeze?.aktif_jika_semua||{};Object.assign(RULES.filter.squeeze,{candle_1d_pct:sq.candle_1d_pct??30,gerak_2hari_pct:sq.atau_gerak_2hari_pct??50,funding_pct_8h:sq.funding_pct_8h??0.05,rsi_atas:sq.rsi12_4h_atas??70,rsi_bawah:sq.rsi12_4h_bawah??30});
     const k3=jb.cek3_keramaian||{};Object.assign(RULES.jejak,{kolam_pct:jb.cek1_kolam_belum_disapu_pct??3,funding_pct_8h:k3.funding_pct_8h??0.03,funding_z:k3.funding_z??2,harga_stagnan_pct:k3.harga_stagnan_pct??1});
@@ -411,8 +413,14 @@ const stackDir=(k,i)=>{const c=k.map(x=>x.c),a=sma(c,7)[i],b=sma(c,25)[i],d=sma(
 function pivots(k,n,from){const H=[],L=[];for(let i=Math.max(n,from);i<k.length-n;i++){let ph=true,pl=true;for(let j=1;j<=n;j++){if(k[i].h<=k[i-j].h||k[i].h<k[i+j].h)ph=false;if(k[i].l>=k[i-j].l||k[i].l>k[i+j].l)pl=false;}if(ph)H.push(k[i].h);if(pl)L.push(k[i].l);}return{H,L};}
 function juri0(sd1,st,sd4,dir){return sd1===dir&&st===dir&&sd4===dir;}
 function inputs(){const g=id=>document.getElementById(id);const num=id=>{const v=parseFloat(String(g(id).value).replace(',','.'));return isFinite(v)?v:null;};
-  return{saldo:num('vSaldo'),hU:num('vHU'),hUs:+g('vHUs').value,hD:num('vHD'),hDs:+g('vHDs').value,berita:g('vBerita').value,sinyal:g('vSinyal').value};}
-function saveInputs(){try{const I=inputs();localStorage.setItem('fd_saldo',I.saldo??'');}catch(e){}}
+  // kolam boleh 1 harga atau rentang "0.7395-0.726": hU/hD = tepi terdekat, hUf/hDf = tepi terjauh
+  const rng=id=>String(g(id).value).split(/\s*[-–]\s*/).map(x=>parseFloat(x.replace(',','.'))).filter(v=>isFinite(v)&&v>0);
+  const u=rng('vHU'),d=rng('vHD');
+  return{saldo:num('vSaldo'),hU:u.length?Math.min(...u):null,hUf:u.length?Math.max(...u):null,hUs:+g('vHUs').value,hD:d.length?Math.max(...d):null,hDf:d.length?Math.min(...d):null,hDs:+g('vHDs').value,slN:+g('vSLn').value,berita:g('vBerita').value,sinyal:g('vSinyal').value};}
+const hariWib=()=>wibFull(Date.now()).slice(0,10);
+function saveInputs(){try{const I=inputs();localStorage.setItem('fd_saldo',I.saldo??'');if(LAST)localStorage.setItem('fd_sl_'+LAST.s,JSON.stringify({d:hariWib(),n:I.slN}));}catch(e){}}
+// hitungan SL disimpan per koin dan kembali ke 0 tiap ganti hari (WIB)
+function syncSL(s){let n=0;try{const o=JSON.parse(localStorage.getItem('fd_sl_'+s)||'null');if(o&&o.d===hariWib())n=o.n;}catch(e){if(LAST&&LAST.s===s)return;}document.getElementById('vSLn').value=String(n);}
 
 function verdict(){
   if(!LAST||!LAST.k4)return null;
@@ -517,6 +525,37 @@ function verdict(){
     const ok=(P.tangga||[]).filter(v=>Math.abs(v-P.entry)/rk>=1.2);
     if(ok.length){P.TP1=ok[0];P.TP2=ok[1]??P.TP1+P.d*Math.abs(P.TP1-P.entry)*.5;}
     P.rr1=Math.abs(P.TP1-P.entry)/rk;P.rr2=Math.abs(P.TP2-P.entry)/rk;}
+  // ---- PENGAMAN SCALP: rem pisau jatuh, habis kena SL, gugus kolam ----
+  let wait=null,conf=null,kolNear=null;
+  const c4x=SC&&k4c?stackDir(k4c,lastClosed(k4c)):0,bhx=SC&&alt&&kb?stackDir(kb,lastClosed(kb)):0;
+  const knife=SC&&R.scalp.rem_pisau&&alt&&c4x===-dir&&bhx===-dir,slN=SC?I.slN||0:0;
+  if(SC&&P&&(knife||slN>=R.scalp.habis_sl_konfirmasi)){
+    const a=k4[i4],b=k4[i4-1],d=dir,ext=d===1?Math.min(a.l,b.l):Math.max(a.h,b.h);
+    const level=d===1?ext<=P.zone*(1+Z):ext>=P.zone*(1-Z);
+    const balik=d===1?a.c>a.o&&a.c>b.h:a.c<a.o&&a.c<b.l;
+    let cr=false;for(let i=i15;i>i15-R.scalp.cross_bar;i--){const k0=so.k[i-1],d0=so.d[i-1],k9=so.k[i],d9=so.d[i];if([k0,d0,k9,d9].some(v=>v==null))continue;if(d===1?k0<=d0&&k9>d9:k0>=d0&&k9<d9)cr=true;}
+    cr=cr&&(d===1?K>Dv:K<Dv);
+    conf={level,balik,cross:cr,ok:level&&balik&&cr};
+    if(!conf.ok)wait='konfirmasi';
+    else{ // konfirmasi sah: hitung ulang dari harga sekarang, SL di luar ekor sapuan
+      const w3=k4.slice(i4-2),wk=d===1?Math.min(...w3.map(x=>x.l)):Math.max(...w3.map(x=>x.h));
+      P.E1=P.E2=P.entry=price;P.SL=wk*(1-d*buf);
+      const rk=Math.abs(price-P.SL)||1e-12,t=(P.tangga||[]).filter(v=>d===1?v>price*1.001:v<price*.999),ok=t.filter(v=>Math.abs(v-price)/rk>=1.2);
+      P.TP1=ok[0]??t[0]??P.TP1;P.TP2=t.find(v=>d===1?v>P.TP1*1.004:v<P.TP1*.996)??P.TP1+(P.TP1-price)*.5;
+    }
+  }
+  if(SC&&P&&R.scalp.gugus_kolam&&wait!=='konfirmasi'){
+    const d=dir,nr=d===1?I.hD:I.hU,fr=d===1?I.hDf:I.hUf;
+    // kolam di sisi SL, tepi terdekat <= 3% dari entry -> SL di luar seluruh gugus ; TP1 boleh naik ke level berikutnya asal <= 1x gerak rata-rata jam ini
+    if(nr!=null&&(d===1?fr<P.entry:fr>P.entry)&&Math.max(0,d*(P.entry-nr)/P.entry)<=R.jejak.kolam_pct/100){
+      const s2=fr*(1-d*R.scalp.buffer_kolam_pct/100);
+      if(d===1?s2<P.SL:s2>P.SL){P.SL=s2;P.kolamSL=true;notes.push('SL digeser ke luar gugus kolam');}
+      const rk=Math.abs(P.entry-P.SL);
+      if(Math.abs(P.TP1-P.entry)/rk<1.2){const hx=hourStats(k1,now),mx=hx?hx.exp*P.entry:0;
+        const t=(P.tangga||[]).filter(v=>d===1?v>P.entry:v<P.entry),g=t.find(v=>Math.abs(v-P.entry)/rk>=1.2&&Math.abs(v-P.entry)<=mx);
+        if(g!=null){P.TP1=g;P.TP2=t.find(v=>d===1?v>g*1.004:v<g*.996)??g+(g-P.entry)*.5;}else{wait='kolam';kolNear=nr;}}
+    }}
+  if(SC&&P){const rk=Math.abs(P.entry-P.SL)||1e-12;P.rr1=Math.abs(P.TP1-P.entry)/rk;P.rr2=Math.abs(P.TP2-P.entry)/rk;}
   // konfirmasi 15m: cross searah atau sapuan
   let sweep=0;{const b=k15[i15],pl=pv15.L.filter(v=>v<b.o),ph=pv15.H.filter(v=>v>b.o);
     const nl=pl.length?Math.max(...pl):null,nh=ph.length?Math.min(...ph):null;
@@ -551,8 +590,18 @@ function verdict(){
   else if(p<R.label.tunggu||P[RRk]<rrSkip)label='SKIP';
   else if(p<R.label.masuk||conflict)label='TUNGGU';
   else label=(P.inZone&&confirm&&P[RRk]>=rrMasuk)?'MASUK':'SIAP';
+  if(SC&&P){
+    if(slN>=R.scalp.habis_sl_stop){label='SKIP';wait=null;why.length=0;why.push(`sudah ${slN}x kena SL di koin ini hari ini → lanjut besok`);}
+    else if(wait&&p>=R.label.tunggu){label='TUNGGU';why.length=0;whyT.length=0;
+      if(wait==='konfirmasi'){if(!conf.level)whyT.push('harga belum sampai level');if(!conf.balik)whyT.push('belum ada close 15m berbalik');if(!conf.cross)whyT.push('Stoch 5m belum cross searah');}
+      else whyT.push(`SL di luar gugus kolam bikin R:R TP1 cuma ${nf(P.rr1,2)} (<1,2)`);}
+    else{if(label==='SKIP')wait=null;if(conf&&conf.ok){if(label==='MASUK')label='SIAP';whyT.length=0;whyT.push('konfirmasi sah, size tetap ½');}}
+  }
   const caps=[];const rank={MASUK:3,SIAP:2,TUNGGU:1,SKIP:0};
   const cap=(txt)=>{caps.push(txt);if(rank[label]>1)label='TUNGGU';};
+  if(knife)caps.push(conf&&conf.ok?'🔪 4H + BTC 1H melawan, tapi konfirmasi sudah sah → size ½':'🔪 4H + BTC 1H melawan → tunggu close 15m berbalik');
+  if(slN===1)caps.push(`🩹 Sudah 1x kena SL di koin ini hari ini → ${conf&&conf.ok?'size ½':'wajib konfirmasi dulu'}`);
+  if(P&&P.kolamSL)caps.push(`🧲 SL di luar gugus kolam ${fp(dir===1?I.hDf:I.hUf)}${wait==='kolam'?' → tunggu kolam tersapu dulu':''}`);
   if(squeeze&&dir===squeeze)cap(`🧨 Filter squeeze aktif → tunggu sapuan ke kolam lawan`);
   if(rem&&dir===rem)cap(`🚧 Rem pump tanpa katalis: ${remTxt} → ${dir===1?'Long':'Short'} maks TUNGGU`);
   if(btcF&&btcF!==dir)cap(`🌊 BTC 1D+4H ${btcF===1?'bullish':'bearish'} → ${dir===1?'Long':'Short'} altcoin maks TUNGGU`);
@@ -565,14 +614,14 @@ function verdict(){
     if(hs&&hs.lab==='sepi'){sepi=true;caps.push(`🌙 Jam ini sepi (data): gerak ±${nf(hs.exp*100,2)}%/jam = ${nf(hs.ratio,1)}x normal · vol ${nf(hs.vr,1)}x → size ½`);}
     if(!hs)warn.push('Data 1 jam kurang → ramai/sepi tidak dinilai');
     if(!ses)caps.push(`🕘 Di luar jam aktif lo (09:00–23:00) · pastikan bisa pantau sampai time-stop ${wib(tStop)} WIB`);
-    if(P&&hs&&label!=='SKIP'){const need=Math.abs(P.TP1/P.entry-1),cap1=1.5*hs.exp;if(need>cap1){label='SKIP';why.push(`TP1 butuh gerak ${nf(need*100,2)}% > 1,5× gerak jam ini (±${nf(cap1*100,2)}%)`);}}
-    if(k4c){ctx4=stackDir(k4c,lastClosed(k4c));if(ctx4!==0&&ctx4!==dir){caps.push(`🧭 Konteks 4H ${ctx4===1?'naik':'turun'} melawan → maks SIAP, size ½`);if(label==='MASUK')label='SIAP';}}
+    if(P&&hs&&label!=='SKIP'&&!wait){const need=Math.abs(P.TP1/P.entry-1),cap1=1.5*hs.exp;if(need>cap1){label='SKIP';why.push(`TP1 butuh gerak ${nf(need*100,2)}% > 1,5× gerak jam ini (±${nf(cap1*100,2)}%)`);}}
+    if(k4c){ctx4=stackDir(k4c,lastClosed(k4c));if(ctx4!==0&&ctx4!==dir){if(!knife)caps.push(`🧭 Konteks 4H ${ctx4===1?'naik':'turun'} melawan → maks SIAP, size ½`);if(label==='MASUK')label='SIAP';}}
     if(alt&&kb){btc1h=stackDir(kb,lastClosed(kb));}
     newL=kd&&kd.length<=14;}
   if(label==='MASUK'&&jejak.some(x=>x.c===1)&&crowd===dir){label='SIAP';caps.push('🐋 Kolam lawan belum disapu + sisi kita rame → turun ke SIAP');}
   // ---- SIZE ----
   let half=false;if(btcF&&btcF!==dir)half=true;
-  if(SC&&((ctx4&&ctx4!==dir)||(btc1h&&btc1h!==dir)||newL||sepi))half=true;if((dir===1&&j1<.5)||(dir===-1&&j1>.5))half=true;if(rem&&dir!==rem)half=true;
+  if(SC&&((ctx4&&ctx4!==dir)||(btc1h&&btc1h!==dir)||newL||sepi||slN===1))half=true;if((dir===1&&j1<.5)||(dir===-1&&j1>.5))half=true;if(rem&&dir!==rem)half=true;
   let sz=null;
   if(P&&I.saldo){const slPct=Math.abs(P.entry-P.SL)/P.entry;const riskUsd=I.saldo*R.profil.risiko_pct/100*(half?.5:1);
     const slFar=Math.max(Math.abs(P.E1-P.SL)/P.E1,Math.abs(P.E2-P.SL)/P.E2);const size=riskUsd/slPct,levMax=Math.max(1,Math.floor(R.profil.leverage_aman_faktor/(slFar*100))),lev=Math.min(R.profil.leverage_default,levMax);
@@ -586,7 +635,7 @@ function verdict(){
   // breakdown
   const bd=!SC&&P&&!caps.length&&p>=R.rencana.breakdown_min&&((dir===1&&j1>.5&&j4>.5)||(dir===-1&&j1<.5&&j4<.5));
   const src=v=>SRC.get(v)||'';
-  return{SC,NB,NMd,NS,ses,hs,tStop,ctx4,btc1h,newL,swTF,why,whyT,src,sup:sup.slice(0,3),res:res.slice(0,3),s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
+  return{wait:label==='TUNGGU'?wait:null,conf,knife,slN,kolNear,SC,NB,NMd,NS,ses,hs,tStop,ctx4,btc1h,newL,swTF,why,whyT,src,sup:sup.slice(0,3),res:res.slice(0,3),s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
     juri:{j1,j4,j15,jh,jb,js,sd1,sd4,st:st1.dir[i1],rsi12,K,Dv,cross},atap,lantai,I,fcur,fz};
 }
 
@@ -610,7 +659,7 @@ function fmtVerdict(V){
   if(label==='SKIP'&&V.why.length)L.push('⛔ Alasan SKIP: '+V.why.join(' · '));
   if(label==='TUNGGU'&&V.whyT.length)L.push('⚪ Alasan TUNGGU: '+V.whyT.join(' · '));
   if(label==='SIAP'&&V.whyT.length)L.push('🟡 Belum MASUK: '+V.whyT.join(' · '));
-  if(P)L.push(`📐 R:R TP1 ${nf(P.rr1,2)} · TP2 ${nf(P.rr2,2)} · SL ${pc(P.SL,P.entry)} dari entry rata-rata`);
+  if(P&&V.wait!=='konfirmasi')L.push(`📐 R:R TP1 ${nf(P.rr1,2)} · TP2 ${nf(P.rr2,2)} · SL ${pc(P.SL,P.entry)} dari entry rata-rata`);
   for(const c of caps)L.push(c);
   for(const w of warn)L.push('⚠️ '+w);
   if(!I.saldo)L.push('⚠️ Saldo futures sekarang berapa? (isi di kotak Saldo)');
@@ -622,9 +671,15 @@ function fmtVerdict(V){
   L.push(`- → ${arah.toLowerCase()} ${lok}${V.atap?` · atap ${fp(V.atap)}`:''}${V.lantai?` · lantai ${fp(V.lantai)}`:''}`);
   const lv=a=>a.map(v=>`${fp(v)} (${V.src(v)})`).join(' · ');
   L.push(`- 📍 Atap: ${lv(V.res)||'–'}`);L.push(`- 📍 Lantai: ${lv(V.sup)||'–'}`);
-  if(P)L.push(`- 📍 E1 dari: ${V.src(P.E1)||(P.inZone?'harga sekarang':'tepi zona')} · E2 dari: ${V.src(P.E2)||'zona'}`);
+  if(P&&!V.wait&&!(V.conf&&V.conf.ok))L.push(`- 📍 E1 dari: ${V.src(P.E1)||(P.inZone?'harga sekarang':'tepi zona')} · E2 dari: ${V.src(P.E2)||'zona'}`);
   if(P&&label==='SKIP'&&p>=RULES.label.tunggu)L.push('','_Rencana tidak disarankan (R:R kurang). Ditampilkan cuma buat perbandingan:_ '+`${dir===1?'Long':'Short'} ${fp(P.E1)} + ${fp(P.E2)} · SL ${fp(P.SL)} · TP1 ${fp(P.TP1)} · TP2 ${fp(P.TP2)}`);
-  if(P&&SC&&label==='TUNGGU'){L.push('',`⏳ Belum ada order. Cek lagi di close 15m ${wib(Math.ceil(V.now/9e5)*9e5)} WIB, atau pindah ke 🌊 SWING.`);}
+  if(P&&V.wait){const up=dir===1,lvl=V.wait==='kolam'?V.kolNear:P.zone;
+    L.push('','**LANGKAH** (belum ada order)');
+    L.push(`1. 🔔 **Alert ${fp(lvl)}** · bunyi → jangan masuk dulu`);
+    L.push(`2. 👀 Tunggu ${V.wait==='kolam'?'kolam tersapu, lalu ':''}**close 15m ${up?'di atas high':'di bawah low'}** candle sebelumnya + Stoch 5m cross ${up?'naik':'turun'}`);
+    L.push('3. ✅ Sudah → Muat ulang, entry/SL/TP dihitung ulang');
+    L.push(`4. ❌ Close 15m ${up?'di bawah':'di atas'} ${fp(P.SL)} → rencana batal`);}
+  else if(P&&SC&&label==='TUNGGU'){L.push('',`⏳ Belum ada order. Cek lagi di close 15m ${wib(Math.ceil(V.now/9e5)*9e5)} WIB, atau pindah ke 🌊 SWING.`);}
   else if(P&&label!=='SKIP'){
     const lev=sz?sz.lev:10;
     L.push('',`**LANGKAH** (${lev}x · Isolated)`);
@@ -633,7 +688,7 @@ function fmtVerdict(V){
     const ic=dir===1?'🟢':'🔴',kind=dir===1?'Long':'Short';
     const each=sz?` · Size **${nf(sz.each*mul,0)} + ${nf(sz.each*mul,0)}**`:'';
     const tp=tidur?P.TP2:P.TP1;
-    if(SC){const e=label==='MASUK'?`Market ${kind} ${fp(price)}`:`Limit ${kind} ${fp(P.E1)}`;const sz1=sz?` · Size **${nf(sz.size*(half?.5:1),0)}**`:'';
+    if(SC){const e=label==='MASUK'||(V.conf&&V.conf.ok)?`Market ${kind} ${fp(price)}`:`Limit ${kind} ${fp(P.E1)}`;const sz1=sz?` · Size **${nf(sz.size*(half?.5:1),0)}**`:'';
       L.push(`1. ${ic} **${e}**${sz1}${half?' · size ½':''} · SL ${fp(P.SL)} (−${pc(P.SL,P.entry)}) · TP1 ${fp(P.TP1)} (+${pc(P.TP1,P.entry)}) · TP2 ${fp(P.TP2)} (+${pc(P.TP2,P.entry)})`);
       L.push(`2. ⏱ **Time-stop ${wib(V.tStop)} WIB** · belum TP1 → tutup Market · Limit belum terisi → batalkan`);
       L.push(`3. ❌ Close 15m ${dir===1?'di bawah':'di atas'} ${fp(P.SL*(dir===1?1.002:.998))} → tutup / batalkan`);
@@ -651,7 +706,7 @@ function fmtVerdict(V){
   }
   L.push('',I.berita==='none'?'⚠️ Berita belum dicek (isi pilihan Berita, atau tanya Claude)':I.berita==='aman'?'✅ Berita: tidak ada berita material':`⚠️ Berita: ${{long:'katalis Long',short:'katalis Short',veto:'risiko (veto Long)',makro:'makro ≤4 jam'}[I.berita]}`);
   if(jejak.length)L.push('🐋 '+jejak.map(x=>x.t).join(' · '));else L.push('🐋 netral');
-  if(P&&(label==='SIAP'||label==='MASUK'||label==='TUNGGU')&&I.saldo){
+  if(P&&(label==='SIAP'||label==='MASUK'||label==='TUNGGU')&&I.saldo&&!V.wait){
     let k=`🧮 KALK: ${arah} · entry ${kx(P.entry)} · SL ${kx(P.SL)} · TP1 ${kx(P.TP1)} · TP2 ${kx(P.TP2)} · saldo ${kx(I.saldo)} · risiko ${RULES.profil.risiko_pct}`;
     if(label!=='MASUK'&&!SC)k+=` · agresif ${kx(P.E1)}`;
     k+=` · saran ${SC?'A':V.saranB?'B':'A'} · mode ${SC?'scalp':'swing'+V.swTF.toLowerCase()}`;
@@ -724,10 +779,11 @@ async function cekBerita(force){
 function parseHeatmap(t){
   const num=x=>{x=String(x);x=/,\d{3}(?!\d)/.test(x)?x.replace(/,/g,''):x.replace(',','.');return parseFloat(x);};
   const sz={kecil:1,sedang:2,besar:3};const out={};
-  const a=t.match(/atas\s*[:\s]\s*([\d.,]+)\s*(besar|sedang|kecil)?/i),b=t.match(/bawah\s*[:\s]\s*([\d.,]+)\s*(besar|sedang|kecil)?/i);
-  if(a){out.hU=num(a[1]);out.hUs=sz[(a[2]||'sedang').toLowerCase()];}
+  const a=t.match(/atas\s*[:\s]\s*([\d.,]+)(?:\s*[-–]\s*([\d.,]+))?\s*(besar|sedang|kecil)?/i),b=t.match(/bawah\s*[:\s]\s*([\d.,]+)(?:\s*[-–]\s*([\d.,]+))?\s*(besar|sedang|kecil)?/i);
+  const rg=m=>m[2]?num(m[1])+'-'+num(m[2]):num(m[1]);
+  if(a){out.hU=rg(a);out.hUs=sz[(a[3]||'sedang').toLowerCase()];}
   if(/atas\s*[:\s]\s*-/i.test(t))out.hU='';
-  if(b){out.hD=num(b[1]);out.hDs=sz[(b[2]||'sedang').toLowerCase()];}
+  if(b){out.hD=rg(b);out.hDs=sz[(b[3]||'sedang').toLowerCase()];}
   if(/bawah\s*[:\s]\s*-/i.test(t))out.hD='';
   out.warn=/range bukan 1 week/i.test(t);
   return out;
