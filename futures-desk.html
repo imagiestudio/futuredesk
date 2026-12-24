@@ -63,12 +63,22 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 #vOut .pbar{display:inline-flex;width:140px;height:8px;border-radius:4px;overflow:hidden;vertical-align:middle;margin:0 8px;background:var(--line)}
 #vOut .pbar i{display:block;height:100%}
 #vOut .kalk{font:12px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;margin-top:4px;display:inline-block}
+#tabLog{padding:16px 20px 40px;max-width:1500px;margin:0 auto}
+#tabLog textarea{background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:8px 10px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;width:100%}
+#lxMsg{min-height:22px;margin-top:8px;font-size:13px}#lxMsg button{padding:2px 8px;margin-left:8px;font-size:12px}
+#lxFilter button.on{color:var(--acc)}
+#lxTab td,#lxTab th{white-space:nowrap}#lxTab td.tl,#lxTab th.tl{text-align:left}#lxTab small{color:var(--mut)}
+#lxTab input{width:auto;accent-color:var(--acc)}#lxTab .x{border:0;background:transparent;color:var(--mut);padding:4px 8px}
+.pill{display:inline-block;padding:2px 8px;border-radius:5px;font-size:12px;background:#232a33;color:var(--txt)}
+.pill.ok{background:#12352a;color:#6fe0b3}.pill.mid{background:#3a2f0b;color:#f5cd55}.pill.bad{background:#3b161c;color:#ff9aa8}
+.lxh{margin-top:14px;color:var(--mut);font-size:12px;max-width:760px}.lxh summary{cursor:pointer;color:var(--txt)}
+@media(max-width:700px){.tabsw{margin-left:0;order:3;width:100%;overflow-x:auto}#tabLog{padding:12px 12px 32px}}
 </style>
 </head>
 <body>
 <header>
   <div class="brand">Futures <b>Desk</b></div>
-  <div class="tabsw" role="tablist"><button id="tbDesk" role="tab" aria-selected="true">Desk</button><button id="tbKalk" role="tab" aria-selected="false">Kalkulator</button><button id="tbKel" role="tab" aria-selected="false">Kelola</button></div>
+  <div class="tabsw" role="tablist"><button id="tbDesk" role="tab" aria-selected="true">Desk</button><button id="tbKalk" role="tab" aria-selected="false">Kalkulator</button><button id="tbKel" role="tab" aria-selected="false">Kelola</button><button id="tbLog" role="tab" aria-selected="false">Log</button></div>
   <input id="sym" value="BTCUSDT" spellcheck="false">
   <button class="pri" id="go">Muat</button>
   <span class="seg" id="mode"><button data-m="swing">🌊 SWING</button><button data-m="scalp">⚡ SCALP</button></span>
@@ -149,6 +159,29 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
   </div>
   <div class="vbar"><button id="kFromDesk">Pakai pair dari Desk</button><button id="kClose">Tutup posisi (hapus)</button><span style="color:var(--mut);font-size:12px">Harga mark live, update tiap 60 detik. Saldo diambil dari tab Desk.</span></div>
   <div class="vf" id="kCard" style="display:block;margin-top:12px"></div>
+</section>
+<section id="tabLog" hidden>
+  <h2 style="margin-top:4px">Log verdict <span id="lxInfo" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+  <div class="vf" style="align-items:stretch">
+    <label style="flex:1 1 420px">Tempel verdict di sini, langsung kecatat<textarea id="lxPaste" rows="2" placeholder="Tempel baris 🧮 KALK atau verdict lengkapnya"></textarea></label>
+    <label style="align-self:flex-end">Koin (kalau nggak kebaca)<input id="lxPair" placeholder="EVAA" autocomplete="off"></label>
+    <button class="pri" id="lxAdd" style="align-self:flex-end">Tambah</button>
+  </div>
+  <div id="lxMsg" role="status" aria-live="polite"></div>
+  <div class="vbar">
+    <span class="seg" id="lxFilter"><button data-f="all">Semua</button><button data-f="in">Gue masuk</button><button data-f="wd">Hari kerja</button><button data-f="we">Weekend</button></span>
+    <button id="lxRef">Cek hasil sekarang</button>
+    <div class="sp"></div>
+    <button id="lxCsv">Unduh CSV</button><button id="lxBak">Backup</button><button id="lxRes">Pulihkan backup</button>
+    <input type="file" id="lxFile" accept=".json,application/json" hidden>
+  </div>
+  <div class="cards" id="lxCards" style="margin-top:12px"></div>
+  <div class="tablewrap" style="margin-top:12px"><table class="kt" id="lxTab"></table></div>
+  <details class="lxh"><summary>Cara hitungnya</summary>
+    <p>Hasil dicek dari harga 1 menit Binance (Last Price). ROI pakai 10x, jadi angkanya sama dengan $ kalau modalnya $100 per trade. Total di kartu sudah dipotong fee 1% ROI per trade; funding belum dihitung.</p>
+    <p>Limit scalp dianggap batal kalau 60 menit belum keisi, swing 24 jam, atau lebih cepat kalau ada verdict baru di koin yang sama. Trade dipantau maksimal 24 jam (scalp) atau 7 hari (swing, pakai harga 5 menit). Kalau TP dan SL kena di candle yang sama, dihitung SL.</p>
+    <p>Log tersimpan di browser ini saja. Pindah Chrome atau komputer: Backup di sini, lalu Pulihkan di sana.</p>
+  </details>
 </section>
 <section id="tabKalk" hidden><iframe id="kalkFrame" title="Kalkulator Simulasi Futures" src="kalkulator.html"></iframe></section>
 
@@ -799,8 +832,9 @@ function applyHeatmapPaste(){
 
 // ---------- TAB KALKULATOR ----------
 function showTab(t){
-  const M={desk:['tabDesk','tbDesk'],kalk:['tabKalk','tbKalk'],kel:['tabKelola','tbKel']};
+  const M={desk:['tabDesk','tbDesk'],kalk:['tabKalk','tbKalk'],kel:['tabKelola','tbKel'],log:['tabLog','tbLog']};
   for(const [k,[sec,btn]] of Object.entries(M)){document.getElementById(sec).hidden=k!==t;document.getElementById(btn).setAttribute('aria-selected',k===t);}
+  if(t==='log'){lxLoad();lxRender();lxCheck();}
   if(t==='kel'){if(!kelInputs().pair&&LAST)kelLoad(LAST.s);else kelRender();}
 }
 function toKalk(){
@@ -975,6 +1009,177 @@ function initKelola(){
 }
 // ===================== END KELOLA =====================
 
+// ===================== TAB LOG (verdict yang ditempel user) =====================
+// LOG-START
+const LX_KEY='fd_vlog',LX_FEE=1,LX_MIN=6e4,LX_DAY=864e5;
+const lxNum=v=>{if(v==null)return null;v=String(v);if(v.includes(',')&&v.includes('.'))v=v.replace(/,/g,'');else v=v.replace(',','.');const n=parseFloat(v);return isFinite(n)&&n>0?n:null;};
+const lxPairOf=v=>{v=String(v||'').toUpperCase().replace(/[^A-Z0-9\u4E00-\u9FFF]/g,'');return !v?null:/USDT$/.test(v)?v:v+'USDT';};
+const LX_BLN={jan:0,feb:1,mar:2,apr:3,mei:4,may:4,jun:5,jul:6,agu:7,agt:7,aug:7,sep:8,okt:9,oct:9,nov:10,des:11,dec:11};
+function lxTime(t,now){
+  let m=t.match(/jam\s+(\d{4})-(\d\d)-(\d\d)[ T](\d\d)[:.](\d\d)/i);
+  if(m)return Date.UTC(+m[1],m[2]-1,+m[3],+m[4]-7,+m[5]);
+  m=t.match(/(\d{1,2})\s+(jan|feb|mar|apr|mei|may|jun|jul|agu|agt|aug|sep|okt|oct|nov|des|dec)[a-z]*(?:\s+(\d{4}))?[,\s·]+(\d{1,2})[:.](\d\d)\s*WIB/i);
+  if(m)return Date.UTC(m[3]?+m[3]:new Date(now+252e5).getUTCFullYear(),LX_BLN[m[2].toLowerCase()],+m[1],+m[4]-7,+m[5]);
+  m=t.match(/(\d{1,2})[:.](\d\d)\s*WIB/i);
+  if(m){const d=new Date(now+252e5);let x=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),+m[1]-7,+m[2]);if(x>now+3e5)x-=LX_DAY;return x;}
+  return null;
+}
+function lxParseOne(line,all,pairHint,now){
+  const L=line||all.replace(/\*/g,''),g=re=>{const m=L.match(re);return m?lxNum(m[1]):null;};
+  const N='\\s*:?\\s*\\$?([\\d]+(?:[.,]\\d+)*)',body=all.replace(/\*/g,'');
+  const o={};
+  const dm=line?L.match(/\b(LONG|SHORT)\b/i):(L.match(/(?:Limit|Market)\s+(Long|Short)/i)||L.match(/\b(LONG|SHORT)\b/i));
+  o.dir=dm?dm[1].toUpperCase():null;
+  o.entry=line?g(new RegExp('entry'+N,'i')):g(new RegExp('(?:Limit|Market)\\s+(?:Long|Short)\\s*±?'+N,'i'));
+  o.sl=g(new RegExp('\\bSL'+N,'i'));o.tp1=g(new RegExp('\\bTP1'+N,'i'));
+  o.aman=line?g(new RegExp('tpaman'+N,'i')):null;
+  if(o.aman==null){const m=body.match(new RegExp('TP aman(?:\\s+(?:Long|Short))?'+N,'i'));if(m)o.aman=lxNum(m[1]);}
+  const pt=line&&line.match(/pair\s+([A-Z0-9\u4E00-\u9FFF]+)/i),ph=body.match(/([A-Z0-9\u4E00-\u9FFF]+USDT)(?![A-Z0-9])/);
+  o.pair=lxPairOf(pt?pt[1]:ph?ph[1]:pairHint);
+  const src=(line||'')+' ## '+body;
+  const lb=(line&&line.match(/label\s+(MASUK|SIAP|TUNGGU|SKIP)/i))||body.match(/(MASUK (?:LONG|SHORT)|PASANG LIMIT|SIAP|JANGAN MASUK|TUNGGU|SKIP|MASUK)/);
+  o.label=!lb?'':/PASANG|SIAP/i.test(lb[1])?'SIAP':/JANGAN|TUNGGU/i.test(lb[1])?'TUNGGU':/SKIP/i.test(lb[1])?'SKIP':'MASUK';
+  const pr=(line&&line.match(/peluang\s+(\d+)/i))||(o.dir&&body.match(new RegExp(o.dir+'\\s+(\\d{1,3})%','i')));o.p=pr?+pr[1]:null;
+  o.mode=/mode\s+swing|SWING/i.test(line&&/mode\s+\w+/i.test(line)?line:body)?'swing':'scalp';
+  const tm=lxTime(src,now);o.t=tm&&tm<=now+3e5?tm:now;o.tAuto=!(tm&&tm<=now+3e5);
+  const s=o.dir==='LONG'?1:-1;
+  if(!o.dir)o.err='Arah Long/Short nggak kebaca.';
+  else if(!o.entry||!o.sl||!o.tp1)o.err='Belum ketemu: '+[['entry',o.entry],['SL',o.sl],['TP1',o.tp1]].filter(x=>!x[1]).map(x=>x[0]).join(', ')+'.';
+  else if(!o.aman)o.err='TP aman nggak ada. Tempel verdict dari chat, bukan dari Desk.';
+  else if(!((o.entry-o.sl)*s>0&&(o.aman-o.entry)*s>0&&(o.tp1-o.aman)*s>=0))o.err='Angkanya nggak urut (SL, entry, TP aman, TP1). Cek lagi.';
+  else if(!o.pair){o.err='Koinnya nggak kebaca. Isi kotak Koin, lalu Tambah.';o.needPair=true;}
+  return o;
+}
+function lxParse(text,pairHint,now){
+  const lines=[...text.matchAll(/KALK:([^\n`]*)/gi)].map(m=>m[1]);
+  return lines.length?lines.map(l=>lxParseOne(l,lines.length>1?l:text,pairHint,now)):[lxParseOne(null,text,pairHint,now)];
+}
+const lxHor=o=>o.mode==='swing'?7*LX_DAY:LX_DAY;
+function lxCancel(o,list){let c=o.t+(o.mode==='swing'?LX_DAY:36e5);for(const x of list)if(x!==o&&x.pair===o.pair&&x.t>o.t&&x.t<c)c=x.t;return c;}
+// K = [{t,h,l,c}] urut waktu. Hasil: h (label), fin, roi per cara keluar, jam kejadian
+function lxEval(o,K,cancel,now,step){
+  const s=o.dir==='LONG'?1:-1,up=(x,v)=>s>0?x.h>=v:x.l<=v,dn=(x,v)=>s>0?x.l<=v:x.h>=v,INF=Infinity;
+  const roi=v=>s*(v-o.entry)/o.entry*1000,f=K.find(x=>x.t<cancel&&dn(x,o.entry));
+  if(!f)return now>=cancel+step?{h:'Nggak keisi',fin:true}:{h:'Nunggu keisi',fin:false};
+  const over=now>=o.t+lxHor(o),T=x=>x?x.t:INF;
+  const sl=T(K.find(x=>x.t>=f.t&&dn(x,o.sl))),am=T(K.find(x=>x.t>f.t&&up(x,o.aman))),t1=T(K.find(x=>x.t>f.t&&up(x,o.tp1)));
+  const be=am<INF?T(K.find(x=>x.t>am&&dn(x,o.entry))):INF,cl=roi(K[K.length-1].c);
+  const r={fill:f.t,am:am<sl?am:null,be:am<sl&&be<INF&&be<t1+(t1===be?1:0)?be:null,t1:t1<sl?t1:null,sl:sl<INF?sl:null,fin:true};
+  const A=roi(o.aman),P=roi(o.tp1),S=roi(o.sl);
+  if(sl<=am&&sl<INF)return{...r,am:null,t1:null,be:null,h:'SL duluan',a:S,b:S,c:S};
+  if(am===INF)return over?{...r,h:'Habis waktu',a:cl,b:cl,c:cl}:{...r,h:'Jalan',fin:false,now:cl};
+  if(t1<be&&t1<sl)return{...r,sl:null,h:'TP1 kena',a:A,b:(A+P)/2,c:P};
+  if(be<INF||sl<INF){
+    if(t1<sl)return{...r,sl:null,h:'Balik BE, lalu TP1',a:A,b:A/2,c:P};
+    if(sl<INF)return{...r,h:'TP aman, lalu SL',a:A,b:A/2,c:S};
+    return{...r,h:'TP aman, balik BE',a:A,b:A/2,c:cl,fin:over,now:cl};
+  }
+  return{...r,h:'TP aman kena',a:A,b:(A+cl)/2,c:cl,fin:over,now:cl};
+}
+const lxWeekend=t=>{const d=new Date(t+252e5).getUTCDay();return d===0||d===6;};
+// LOG-END
+let LX=[],lxF='all',lxBusy=false,lxLast=null;
+function lxClean(o){const n=k=>typeof o[k]==='number'&&isFinite(o[k])?o[k]:null,r=o.r&&typeof o.r==='object'?o.r:null;
+  const pair=lxPairOf(o.pair),dir=o.dir==='SHORT'?'SHORT':o.dir==='LONG'?'LONG':null;
+  if(!pair||!dir||!n('t')||!n('entry')||!n('sl')||!n('aman')||!n('tp1'))return null;
+  const q={id:String(o.id||'').replace(/[^a-z0-9]/gi,'')||Math.random().toString(36).slice(2),pair,dir,t:o.t,tAuto:!!o.tAuto,entry:o.entry,sl:o.sl,aman:o.aman,tp1:o.tp1,p:n('p'),label:['MASUK','SIAP','TUNGGU','SKIP'].includes(o.label)?o.label:'',mode:o.mode==='swing'?'swing':'scalp',masuk:!!o.masuk};
+  if(r&&LX_CLS[r.h]!==undefined){q.r={h:r.h,fin:!!r.fin};for(const k of['fill','am','be','t1','sl','a','b','c','now'])if(typeof r[k]==='number'&&isFinite(r[k]))q.r[k]=r[k];}
+  return q;}
+const LX_CLS={'TP1 kena':'ok','Balik BE, lalu TP1':'mid','TP aman, lalu SL':'mid','TP aman, balik BE':'mid','TP aman kena':'ok','SL duluan':'bad','Habis waktu':'','Jalan':'','Nunggu keisi':'','Nggak keisi':''};
+function lxLoad(){try{LX=(JSON.parse(localStorage.getItem(LX_KEY)||'[]')||[]).map(lxClean).filter(Boolean);}catch(e){LX=[];}}
+function lxSave(){try{localStorage.setItem(LX_KEY,JSON.stringify(LX));return true;}catch(e){lxSay('Gagal menyimpan: penyimpanan browser penuh atau diblokir. Unduh Backup dulu.','s');return false;}}
+function lxSay(t,c,undo){const m=kg('lxMsg');m.className=c||'n';m.textContent=t;if(undo){const b=document.createElement('button');b.textContent='Batalkan';b.onclick=undo;m.appendChild(b);}}
+const lxNm=p=>p.replace(/USDT$/,'');
+function lxAdd(){
+  const box=kg('lxPaste'),text=box.value;if(!text.trim()){lxSay('Kotaknya masih kosong.','s');return;}
+  lxLoad();const now=Date.now(),ps=lxParse(text,kg('lxPair').value,now),ids=[],bad=[],dup=[],nm=[];
+  for(const o of ps){
+    if(o.err){bad.push(o);continue;}
+    if(LX.some(x=>x.pair===o.pair&&x.dir===o.dir&&x.entry===o.entry&&x.sl===o.sl&&Math.abs(x.t-o.t)<432e5)){dup.push(lxNm(o.pair));continue;}
+    o.id=now.toString(36)+Math.random().toString(36).slice(2,6);const q=lxClean(o);LX.push(q);ids.push(q.id);
+    nm.push(`${lxNm(o.pair)} ${o.dir==='LONG'?'Long':'Short'} ${kx(o.entry)}`+(o.tAuto?' (jamnya nggak ada, dipakai jam sekarang)':''));
+  }
+  if(ids.length&&!lxSave())return;
+  const parts=[];if(nm.length)parts.push('Kecatat: '+nm.join(', ')+'.');if(dup.length)parts.push(dup.join(', ')+' sudah ada di log.');bad.forEach(o=>parts.push(o.err));
+  lxSay(parts.join(' '),bad.length?'s':ids.length?'b':'n',ids.length?()=>{lxLoad();LX=LX.filter(x=>!ids.includes(x.id));lxSave();lxRender();lxSay('Dibatalkan.');}:null);
+  if(!bad.length){box.value='';kg('lxPair').value='';}else if(bad[0].needPair)kg('lxPair').focus();
+  lxRender();if(ids.length)lxCheck();
+}
+async function lxKl(o,now){
+  const iv=o.mode==='swing'?'5m':'1m',st=o.mode==='swing'?3e5:LX_MIN,end=Math.min(now,o.t+lxHor(o));let from=Math.floor(o.t/st)*st;const K=[];
+  while(from<end){
+    const r=await fetch(`${API}/fapi/v1/klines?symbol=${encodeURIComponent(o.pair)}&interval=${iv}&startTime=${from}&endTime=${end-1}&limit=1500`);
+    const j=await r.json().catch(()=>null);
+    if(!r.ok||!Array.isArray(j)){const e=new Error(j&&j.code===-1121?'koin nggak ada di Binance Futures':'HTTP '+r.status);throw e;}
+    if(!j.length)break;for(const x of j)K.push({t:x[0],h:+x[2],l:+x[3],c:+x[4]});
+    if(j.length<1500)break;from=j[j.length-1][0]+st;
+  }
+  return{K,st};
+}
+async function lxCheck(){
+  if(lxBusy)return;lxBusy=true;const btn=kg('lxRef');btn.disabled=true;btn.textContent='Mengecek…';
+  const now=Date.now(),snap=LX.slice(),todo=snap.filter(o=>!o.r||!o.r.fin),res={},fail={};
+  for(let i=0;i<todo.length;i+=5)await Promise.all(todo.slice(i,i+5).map(async o=>{
+    try{const {K,st}=await lxKl(o,now);if(!K.length)return;
+      if(Math.abs(K[0].c/o.entry-1)>.4){fail[o.id]='harga entry jauh dari harga pasar, cek angkanya';return;}
+      res[o.id]=lxEval(o,K,lxCancel(o,snap),now,st);
+    }catch(e){fail[o.id]=e.message==='Failed to fetch'?'Binance nggak kejangkau':e.message;}
+  }));
+  lxLoad();for(const o of LX)if(res[o.id])o.r=res[o.id];if(Object.keys(res).length)lxSave();
+  LX_ERR=fail;lxLast=now;lxBusy=false;btn.disabled=false;btn.textContent='Cek hasil sekarang';lxRender();
+}
+let LX_ERR={};
+const lxR=v=>v==null?'–':`<span class="${v>0?'b':v<0?'s':'n'}">${v>0?'+':v<0?'−':''}${nf(Math.abs(v),1)}%</span>`;
+const lxJ=(t,base)=>{if(!t)return'–';const d=Math.floor((t+252e5)/LX_DAY)-Math.floor((base+252e5)/LX_DAY);return wib(t)+(d?` <small>+${d}h</small>`:'');};
+const lxTgl=t=>{const d=new Date(t+252e5);return d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][d.getUTCMonth()];};
+const lxPick=()=>LX.filter(o=>lxF==='in'?o.masuk:lxF==='wd'?!lxWeekend(o.t):lxF==='we'?lxWeekend(o.t):true).sort((a,b)=>b.t-a.t);
+function lxRender(){
+  const a=lxPick(),done=a.filter(o=>o.r&&o.r.fin&&o.r.b!=null),win=done.filter(o=>o.r.am).length,sum=k=>done.reduce((s,o)=>s+o.r[k]-LX_FEE,0);
+  const nof=a.filter(o=>o.r&&o.r.h==='Nggak keisi').length,run=a.filter(o=>!o.r||!o.r.fin).length;
+  kg('lxInfo').textContent=LX.length?`· ${LX.length} verdict`+(lxLast?` · dicek ${wib(lxLast)} WIB`:''):'';
+  [...kg('lxFilter').children].forEach(b=>b.classList.toggle('on',b.dataset.f===lxF));
+  const C=(t,v,l,c)=>`<div class="c"><div class="t">${t}</div><div class="v ${c||''}">${v}</div><div class="l n">${l}</div></div>`,cl=v=>v>0?'b':v<0?'s':'n',R=k=>done.length?(sum(k)>0?'+':sum(k)<0?'−':'')+nf(Math.abs(sum(k)),0)+'%':'–';
+  kg('lxCards').innerHTML=C('Selesai',done.length,`${run} masih jalan/nunggu · ${nof} nggak keisi`)
+    +C('TP aman kena duluan',done.length?Math.round(win/done.length*100)+'%':'–',done.length?`${win} dari ${done.length}`+(done.length<20?' · belum cukup buat nyimpulin':''):'belum ada yang selesai')
+    +C('50% TP aman + BE',R('b'),'total ROI bersih',done.length?cl(sum('b')):'')+C('Semua di TP aman',R('a'),'total ROI bersih',done.length?cl(sum('a')):'')+C('Tahan ke TP1',R('c'),'total ROI bersih',done.length?cl(sum('c')):'');
+  if(!a.length){kg('lxTab').innerHTML=`<tbody><tr><td class="tl" style="color:var(--mut);padding:24px 8px">${LX.length?'Nggak ada verdict di filter ini.':'Belum ada verdict. Copy baris KALK dari verdict yang minimal 🟡, lalu tempel di atas.'}</td></tr></tbody>`;return;}
+  kg('lxTab').innerHTML='<thead><tr><th class="tl">Waktu</th><th class="tl">Koin</th><th class="tl">Hasil</th><th>50% + BE</th><th>TP aman</th><th>Tahan TP1</th><th>Gue masuk</th><th>Entry</th><th>SL</th><th>TP aman</th><th>TP1</th><th>Jam keisi</th><th>Jam TP aman</th><th>Jam BE</th><th>Jam TP1</th><th>Jam SL</th><th></th></tr></thead><tbody>'
+  +a.map(o=>{const r=o.r||{h:'Nunggu keisi'},f=r.fin,er=LX_ERR[o.id],n=lxNm(o.pair);
+    return `<tr><td class="tl">${lxTgl(o.t)} ${wib(o.t)}${lxWeekend(o.t)?' <span class="pill mid">weekend</span>':''}</td>
+    <td class="tl"><b>${n}</b> <span class="${o.dir==='LONG'?'b':'s'}">${o.dir==='LONG'?'Long':'Short'}</span> <small>${o.mode==='swing'?'swing ':''}${o.label}${o.p?' '+o.p+'%':''}</small></td>
+    <td class="tl"><span class="pill ${LX_CLS[r.h]||''}">${r.h}</span>${!f&&r.now!=null?' <small>sekarang</small> '+lxR(r.now):''}${er?` <small class="s">${er}</small>`:''}</td>
+    <td>${f?lxR(r.b):'–'}</td><td>${f?lxR(r.a):'–'}</td><td>${f?lxR(r.c):'–'}</td>
+    <td><input type="checkbox" data-in="${o.id}" ${o.masuk?'checked':''} aria-label="Gue masuk ${n}"></td>
+    <td>${kx(o.entry)}</td><td>${kx(o.sl)}</td><td>${kx(o.aman)}</td><td>${kx(o.tp1)}</td>
+    <td>${lxJ(r.fill,o.t)}</td><td>${lxJ(r.am,o.t)}</td><td>${lxJ(r.be,o.t)}</td><td>${lxJ(r.t1,o.t)}</td><td>${lxJ(r.sl,o.t)}</td>
+    <td><button class="x" data-del="${o.id}" aria-label="Hapus ${n}" title="Hapus">×</button></td></tr>`;}).join('')+'</tbody>';
+}
+function lxDl(name,type,txt){const u=URL.createObjectURL(new Blob([txt],{type})),l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);}
+function lxCsv(){
+  const T=t=>t?wibFull(t).slice(0,16):'',N=v=>v==null?'':+v.toFixed(2);
+  const rows=[['waktu_wib','weekend','koin','arah','mode','label','peluang','gue_masuk','entry','sl','tp_aman','tp1','hasil','selesai','roi_50be','roi_tp_aman','roi_tahan_tp1','jam_keisi','jam_tp_aman','jam_be','jam_tp1','jam_sl'],
+    ...lxPick().reverse().map(o=>{const r=o.r||{};return[T(o.t),lxWeekend(o.t)?'ya':'',lxNm(o.pair),o.dir,o.mode,o.label,o.p??'',o.masuk?'ya':'',o.entry,o.sl,o.aman,o.tp1,r.h||'',r.fin?'ya':'',r.fin?N(r.b):'',r.fin?N(r.a):'',r.fin?N(r.c):'',T(r.fill),T(r.am),T(r.be),T(r.t1),T(r.sl)];})];
+  lxDl('log-verdict.csv','text/csv','\uFEFF'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n'));
+}
+function initLog(){
+  lxLoad();kg('tbLog').onclick=()=>showTab('log');
+  kg('lxAdd').onclick=lxAdd;kg('lxPaste').addEventListener('paste',()=>setTimeout(lxAdd,0));
+  kg('lxPair').onkeydown=e=>{if(e.key==='Enter')lxAdd();};
+  kg('lxFilter').onclick=e=>{const f=e.target.dataset.f;if(f){lxF=f;lxRender();}};
+  kg('lxRef').onclick=lxCheck;kg('lxCsv').onclick=lxCsv;
+  kg('lxBak').onclick=()=>lxDl('log-verdict-backup.json','application/json',JSON.stringify(LX));
+  kg('lxRes').onclick=()=>kg('lxFile').click();
+  kg('lxFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{const j=JSON.parse(await f.text());if(!Array.isArray(j))throw 0;lxLoad();const has=new Set(LX.map(x=>x.id)),add=j.map(lxClean).filter(x=>x&&!has.has(x.id));LX.push(...add);if(!lxSave())return;lxRender();lxSay(add.length+' verdict dipulihkan.','b');lxCheck();}
+    catch(_){lxSay('File itu bukan backup log.','s');}};
+  kg('lxTab').addEventListener('change',e=>{const id=e.target.dataset.in;if(!id)return;const v=e.target.checked;lxLoad();const o=LX.find(x=>x.id===id);if(o){o.masuk=v;lxSave();lxRender();}});
+  kg('lxTab').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;lxLoad();const o=LX.find(x=>x.id===id);if(!o)return;LX=LX.filter(x=>x!==o);lxSave();lxRender();
+    lxSay(lxNm(o.pair)+' dihapus.','n',()=>{lxLoad();LX.push(o);lxSave();lxRender();lxSay('Dikembalikan.');});});
+  setInterval(()=>{if(!kg('tabLog').hidden&&LX.some(o=>!o.r||!o.r.fin))lxCheck();},60000);
+  if(new URLSearchParams(location.search).get('tab')==='log')showTab('log');
+}
+// ===================== END LOG =====================
+
 // ---------- RENDER VERDICT (tampilan) ----------
 function mdRender(t){
   const esc=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -1012,6 +1217,7 @@ $('#sym').value=(qs||saved||'BTCUSDT').toUpperCase();
 const qm=new URLSearchParams(location.search).get('m');let sm=null;try{sm=localStorage.getItem('fd_mode');}catch(e){}
 setMode(qm||sm||'swing');
 initVerdictUI();
+initLog();
 loadRules().then(load);
 </script>
 </body>
