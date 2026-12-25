@@ -67,6 +67,9 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 #tabLog textarea{background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:8px 10px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical;width:100%}
 #lxMsg{min-height:22px;margin-top:8px;font-size:13px}#lxMsg button{padding:2px 8px;margin-left:8px;font-size:12px}
 #lxFilter button.on{color:var(--acc)}
+.lxf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.lxf input{width:260px;text-transform:none}.lxf select{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:7px 8px;font:inherit}.lxf .act{border-color:var(--acc)}
+#lxTab td.nt{white-space:normal;text-align:left;min-width:200px;max-width:280px}#lxTab .nb{border:0;background:transparent;padding:2px 4px;text-align:left;font:inherit;color:var(--txt);white-space:pre-wrap;overflow-wrap:anywhere;width:100%}#lxTab .nb:hover{background:#1b2027}#lxTab .nb.e{color:var(--mut);font-size:12px}
+#lxTab td.nt textarea{min-width:220px;font:13px/1.45 Inter,system-ui,sans-serif}
 #lxTab td,#lxTab th{white-space:nowrap}#lxTab td.tl,#lxTab th.tl{text-align:left}#lxTab small{color:var(--mut)}
 #lxTab input{width:auto;accent-color:var(--acc)}#lxTab .x{border:0;background:transparent;color:var(--mut);padding:4px 8px}
 .pill{display:inline-block;padding:2px 8px;border-radius:5px;font-size:12px;background:#232a33;color:var(--txt)}
@@ -187,6 +190,15 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
     <div class="sp"></div>
     <button id="lxCsv">Unduh CSV</button><button id="lxBak">Backup</button><button id="lxRes">Pulihkan backup</button>
     <input type="file" id="lxFile" accept=".json,application/json" hidden>
+  </div>
+  <div class="lxf" id="lxFs">
+    <input id="lxQ" type="search" placeholder="Cari koin, catatan, atau tanggal" aria-label="Cari di log" autocomplete="off">
+    <select id="lxFH" aria-label="Filter hasil"><option value="">Semua hasil</option><option value="win">TP aman kena</option><option value="SL duluan">SL duluan</option><option value="TP1 kena">TP1 kena</option><option value="Balik BE, lalu TP1">Balik BE, lalu TP1</option><option value="TP aman, lalu SL">TP aman, lalu SL</option><option value="Nggak keisi">Nggak keisi</option><option value="run">Masih jalan / nunggu</option></select>
+    <select id="lxFD" aria-label="Filter arah"><option value="">Long + Short</option><option value="LONG">Long</option><option value="SHORT">Short</option></select>
+    <select id="lxFT" aria-label="Filter waktu"><option value="">Semua waktu</option><option value="1">Hari ini</option><option value="7">7 hari terakhir</option><option value="30">30 hari terakhir</option></select>
+    <select id="lxFS" aria-label="Filter sumber"><option value="">Semua sumber</option><option value="log">Log (ditempel)</option><option value="arsip">Arsip sheet</option></select>
+    <select id="lxFN" aria-label="Filter catatan"><option value="">Dengan / tanpa catatan</option><option value="1">Ada catatan</option><option value="0">Belum ada catatan</option></select>
+    <button id="lxFx" hidden>Hapus filter</button><span id="lxFn" class="n" style="font-size:12px"></span>
   </div>
   <div class="cards" id="lxCards" style="margin-top:12px"></div>
   <div class="tablewrap" style="margin-top:12px"><table class="kt" id="lxTab"></table></div>
@@ -1208,7 +1220,7 @@ let LX=[],lxF='all',lxBusy=false,lxLast=null;
 function lxClean(o){const n=k=>typeof o[k]==='number'&&isFinite(o[k])?o[k]:null,r=o.r&&typeof o.r==='object'?o.r:null;
   const pair=lxPairOf(o.pair),dir=o.dir==='SHORT'?'SHORT':o.dir==='LONG'?'LONG':null;
   if(!pair||!dir||!n('t')||!n('entry')||!n('sl')||!n('aman')||!n('tp1'))return null;
-  const q={id:String(o.id||'').replace(/[^a-z0-9]/gi,'')||Math.random().toString(36).slice(2),pair,dir,t:o.t,tAuto:!!o.tAuto,entry:o.entry,sl:o.sl,aman:o.aman,tp1:o.tp1,p:n('p'),label:['MASUK','SIAP','TUNGGU','SKIP'].includes(o.label)?o.label:'',mode:o.mode==='swing'?'swing':'scalp',masuk:!!o.masuk};
+  const q={id:String(o.id||'').replace(/[^a-z0-9]/gi,'')||Math.random().toString(36).slice(2),pair,dir,t:o.t,tAuto:!!o.tAuto,entry:o.entry,sl:o.sl,aman:o.aman,tp1:o.tp1,p:n('p'),label:['MASUK','SIAP','TUNGGU','SKIP'].includes(o.label)?o.label:'',mode:o.mode==='swing'?'swing':'scalp',masuk:!!o.masuk,note:typeof o.note==='string'?o.note.slice(0,1000):'',src:o.src==='arsip'?'arsip':'log'};
   if(r&&LX_CLS[r.h]!==undefined){q.r={h:r.h,fin:!!r.fin};for(const k of['fill','am','be','t1','sl','a','b','c','now'])if(typeof r[k]==='number'&&isFinite(r[k]))q.r[k]=r[k];}
   return q;}
 const LX_CLS={'TP1 kena':'ok','Balik BE, lalu TP1':'mid','TP aman, lalu SL':'mid','TP aman, balik BE':'mid','TP aman kena':'ok','SL duluan':'bad','Habis waktu':'','Jalan':'','Nunggu keisi':'','Nggak keisi':''};
@@ -1258,22 +1270,47 @@ let LX_ERR={};
 const lxR=v=>v==null?'–':`<span class="${v>0?'b':v<0?'s':'n'}">${v>0?'+':v<0?'−':''}${nf(Math.abs(v),1)}%</span>`;
 const lxJ=(t,base)=>{if(!t)return'–';const d=Math.floor((t+252e5)/LX_DAY)-Math.floor((base+252e5)/LX_DAY);return wib(t)+(d?` <small>+${d}h</small>`:'');};
 const lxTgl=t=>{const d=new Date(t+252e5);return d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][d.getUTCMonth()];};
-const lxPick=()=>LX.filter(o=>lxF==='in'?o.masuk:lxF==='wd'?!lxWeekend(o.t):lxF==='we'?lxWeekend(o.t):true).sort((a,b)=>b.t-a.t);
+const LX_HARI=['minggu','senin','selasa','rabu','kamis','jumat','sabtu'];
+const lxCari=o=>[lxNm(o.pair),o.pair,o.dir,o.mode,o.label,lxTgl(o.t),LX_HARI[new Date(o.t+252e5).getUTCDay()],o.r?o.r.h:'Nunggu keisi',o.src==='arsip'?'arsip':'',o.note].join(' ').toLowerCase();
+function lxPick(){
+  const v=id=>kg(id).value,q=v('lxQ').toLowerCase().split(/\s+/).filter(Boolean),h=v('lxFH'),d=v('lxFD'),t=v('lxFT'),sr=v('lxFS'),nt=v('lxFN');
+  const day=Math.floor((Date.now()+252e5)/LX_DAY)*LX_DAY-252e5,min=t?day-(+t-1)*LX_DAY:0;
+  return LX.filter(o=>{const r=o.r||{};
+    if(lxF==='in'?!o.masuk:lxF==='wd'?lxWeekend(o.t):lxF==='we'?!lxWeekend(o.t):false)return false;
+    if(h&&(h==='win'?!r.am:h==='run'?r.fin:r.h!==h))return false;
+    if((d&&o.dir!==d)||(sr&&o.src!==sr)||o.t<min||(nt&&(nt==='1')!==!!o.note))return false;
+    if(!q.length)return true;const s=lxCari(o);return q.every(w=>s.includes(w));
+  }).sort((a,b)=>b.t-a.t);
+}
+const LX_FI=['lxQ','lxFH','lxFD','lxFT','lxFS','lxFN'];
+const lxEsc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+let lxEd=null;
+function lxNoteOpen(id){
+  if(lxEd)return;const td=[...document.querySelectorAll('#lxTab td.nt')].find(x=>x.dataset.nt===id),o=LX.find(x=>x.id===id);if(!td||!o)return;
+  lxEd=id;const a=document.createElement('textarea');a.rows=3;a.maxLength=1000;a.value=o.note;a.setAttribute('aria-label','Catatan '+lxNm(o.pair));a.placeholder='Kenapa masuk, apa yang kejadian…';
+  td.replaceChildren(a);a.focus();a.setSelectionRange(a.value.length,a.value.length);
+  let end=false;const fin=save=>{if(end)return;end=true;lxEd=null;const v=a.value.trim();if(save){lxLoad();const x=LX.find(y=>y.id===id);if(x&&x.note!==v){x.note=v;lxSave();}}lxRender();};
+  a.onblur=()=>fin(true);a.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();fin(false);}else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))fin(true);};
+}
 function lxRender(){
+  if(lxEd)return; // jangan timpa catatan yang lagi diketik
+  const act=LX_FI.filter(i=>kg(i).value);LX_FI.forEach(i=>kg(i).classList.toggle('act',!!kg(i).value));kg('lxFx').hidden=!act.length;
   const a=lxPick(),done=a.filter(o=>o.r&&o.r.fin&&o.r.b!=null),win=done.filter(o=>o.r.am).length,sum=k=>done.reduce((s,o)=>s+o.r[k]-LX_FEE,0);
   const nof=a.filter(o=>o.r&&o.r.h==='Nggak keisi').length,run=a.filter(o=>!o.r||!o.r.fin).length;
   kg('lxInfo').textContent=LX.length?`· ${LX.length} verdict`+(lxLast?` · dicek ${wib(lxLast)} WIB`:''):'';
   [...kg('lxFilter').children].forEach(b=>b.classList.toggle('on',b.dataset.f===lxF));
+  kg('lxFn').textContent=act.length||lxF!=='all'?`${a.length} dari ${LX.length} verdict`:'';
   const C=(t,v,l,c)=>`<div class="c"><div class="t">${t}</div><div class="v ${c||''}">${v}</div><div class="l n">${l}</div></div>`,cl=v=>v>0?'b':v<0?'s':'n',R=k=>done.length?(sum(k)>0?'+':sum(k)<0?'−':'')+nf(Math.abs(sum(k)),0)+'%':'–';
   kg('lxCards').innerHTML=C('Selesai',done.length,`${run} masih jalan/nunggu · ${nof} nggak keisi`)
     +C('TP aman kena duluan',done.length?Math.round(win/done.length*100)+'%':'–',done.length?`${win} dari ${done.length}`+(done.length<20?' · belum cukup buat nyimpulin':''):'belum ada yang selesai')
     +C('50% TP aman + BE',R('b'),'total ROI bersih',done.length?cl(sum('b')):'')+C('Semua di TP aman',R('a'),'total ROI bersih',done.length?cl(sum('a')):'')+C('Tahan ke TP1',R('c'),'total ROI bersih',done.length?cl(sum('c')):'');
   if(!a.length){kg('lxTab').innerHTML=`<tbody><tr><td class="tl" style="color:var(--mut);padding:24px 8px">${LX.length?'Nggak ada verdict di filter ini.':'Belum ada verdict. Copy baris KALK dari verdict yang minimal 🟡, lalu tempel di atas.'}</td></tr></tbody>`;return;}
-  kg('lxTab').innerHTML='<thead><tr><th class="tl">Waktu</th><th class="tl">Koin</th><th class="tl">Hasil</th><th>50% + BE</th><th>TP aman</th><th>Tahan TP1</th><th>Gue masuk</th><th>Entry</th><th>SL</th><th>TP aman</th><th>TP1</th><th>Jam keisi</th><th>Jam TP aman</th><th>Jam BE</th><th>Jam TP1</th><th>Jam SL</th><th></th></tr></thead><tbody>'
+  kg('lxTab').innerHTML='<thead><tr><th class="tl">Waktu</th><th class="tl">Koin</th><th class="tl">Hasil</th><th class="tl">Catatan</th><th>50% + BE</th><th>TP aman</th><th>Tahan TP1</th><th>Gue masuk</th><th>Entry</th><th>SL</th><th>TP aman</th><th>TP1</th><th>Jam keisi</th><th>Jam TP aman</th><th>Jam BE</th><th>Jam TP1</th><th>Jam SL</th><th></th></tr></thead><tbody>'
   +a.map(o=>{const r=o.r||{h:'Nunggu keisi'},f=r.fin,er=LX_ERR[o.id],n=lxNm(o.pair);
     return `<tr><td class="tl">${lxTgl(o.t)} ${wib(o.t)}${lxWeekend(o.t)?' <span class="pill mid">weekend</span>':''}</td>
-    <td class="tl"><b>${n}</b> <span class="${o.dir==='LONG'?'b':'s'}">${o.dir==='LONG'?'Long':'Short'}</span> <small>${o.mode==='swing'?'swing ':''}${o.label}${o.p?' '+o.p+'%':''}</small></td>
+    <td class="tl"><b>${n}</b> <span class="${o.dir==='LONG'?'b':'s'}">${o.dir==='LONG'?'Long':'Short'}</span> <small>${o.mode==='swing'?'swing ':''}${o.label}${o.p?' '+o.p+'%':''}${o.src==='arsip'?' arsip':''}</small></td>
     <td class="tl"><span class="pill ${LX_CLS[r.h]||''}">${r.h}</span>${!f&&r.now!=null?' <small>sekarang</small> '+lxR(r.now):''}${er?` <small class="s">${er}</small>`:''}</td>
+    <td class="nt" data-nt="${o.id}"><button class="nb${o.note?'':' e'}" data-note="${o.id}" aria-label="${o.note?'Ubah':'Tambah'} catatan ${n}">${o.note?lxEsc(o.note):'+ catatan'}</button></td>
     <td>${f?lxR(r.b):'–'}</td><td>${f?lxR(r.a):'–'}</td><td>${f?lxR(r.c):'–'}</td>
     <td><input type="checkbox" data-in="${o.id}" ${o.masuk?'checked':''} aria-label="Gue masuk ${n}"></td>
     <td>${kx(o.entry)}</td><td>${kx(o.sl)}</td><td>${kx(o.aman)}</td><td>${kx(o.tp1)}</td>
@@ -1283,8 +1320,8 @@ function lxRender(){
 function lxDl(name,type,txt){const u=URL.createObjectURL(new Blob([txt],{type})),l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000);}
 function lxCsv(){
   const T=t=>t?wibFull(t).slice(0,16):'',N=v=>v==null?'':+v.toFixed(2);
-  const rows=[['waktu_wib','weekend','koin','arah','mode','label','peluang','gue_masuk','entry','sl','tp_aman','tp1','hasil','selesai','roi_50be','roi_tp_aman','roi_tahan_tp1','jam_keisi','jam_tp_aman','jam_be','jam_tp1','jam_sl'],
-    ...lxPick().reverse().map(o=>{const r=o.r||{};return[T(o.t),lxWeekend(o.t)?'ya':'',lxNm(o.pair),o.dir,o.mode,o.label,o.p??'',o.masuk?'ya':'',o.entry,o.sl,o.aman,o.tp1,r.h||'',r.fin?'ya':'',r.fin?N(r.b):'',r.fin?N(r.a):'',r.fin?N(r.c):'',T(r.fill),T(r.am),T(r.be),T(r.t1),T(r.sl)];})];
+  const rows=[['waktu_wib','weekend','koin','arah','mode','label','peluang','gue_masuk','entry','sl','tp_aman','tp1','hasil','selesai','roi_50be','roi_tp_aman','roi_tahan_tp1','jam_keisi','jam_tp_aman','jam_be','jam_tp1','jam_sl','sumber','catatan'],
+    ...lxPick().reverse().map(o=>{const r=o.r||{};return[T(o.t),lxWeekend(o.t)?'ya':'',lxNm(o.pair),o.dir,o.mode,o.label,o.p??'',o.masuk?'ya':'',o.entry,o.sl,o.aman,o.tp1,r.h||'',r.fin?'ya':'',r.fin?N(r.b):'',r.fin?N(r.a):'',r.fin?N(r.c):'',T(r.fill),T(r.am),T(r.be),T(r.t1),T(r.sl),o.src,o.note];})];
   lxDl('log-verdict.csv','text/csv','\uFEFF'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n'));
 }
 function initLog(){
@@ -1292,6 +1329,7 @@ function initLog(){
   kg('lxAdd').onclick=lxAdd;kg('lxPaste').addEventListener('paste',()=>setTimeout(lxAdd,0));
   kg('lxPair').onkeydown=e=>{if(e.key==='Enter')lxAdd();};
   kg('lxFilter').onclick=e=>{const f=e.target.dataset.f;if(f){lxF=f;lxRender();}};
+  LX_FI.forEach(i=>kg(i).addEventListener('input',lxRender));kg('lxFx').onclick=()=>{LX_FI.forEach(i=>kg(i).value='');lxRender();kg('lxQ').focus();};
   kg('lxRef').onclick=lxCheck;kg('lxCsv').onclick=lxCsv;
   kg('lxBak').onclick=()=>lxDl('log-verdict-backup.json','application/json',JSON.stringify(LX));
   kg('lxRes').onclick=()=>kg('lxFile').click();
@@ -1299,7 +1337,7 @@ function initLog(){
     try{const j=JSON.parse(await f.text());if(!Array.isArray(j))throw 0;lxLoad();const has=new Set(LX.map(x=>x.id)),add=j.map(lxClean).filter(x=>x&&!has.has(x.id));LX.push(...add);if(!lxSave())return;lxRender();lxSay(add.length+' verdict dipulihkan.','b');lxCheck();}
     catch(_){lxSay('File itu bukan backup log.','s');}};
   kg('lxTab').addEventListener('change',e=>{const id=e.target.dataset.in;if(!id)return;const v=e.target.checked;lxLoad();const o=LX.find(x=>x.id===id);if(o){o.masuk=v;lxSave();lxRender();}});
-  kg('lxTab').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;lxLoad();const o=LX.find(x=>x.id===id);if(!o)return;LX=LX.filter(x=>x!==o);lxSave();lxRender();
+  kg('lxTab').addEventListener('click',e=>{const nid=e.target.dataset.note;if(nid){lxNoteOpen(nid);return;}const id=e.target.dataset.del;if(!id)return;lxLoad();const o=LX.find(x=>x.id===id);if(!o)return;LX=LX.filter(x=>x!==o);lxSave();lxRender();
     lxSay(lxNm(o.pair)+' dihapus.','n',()=>{lxLoad();LX.push(o);lxSave();lxRender();lxSay('Dikembalikan.');});});
   setInterval(()=>{if(!kg('tabLog').hidden&&LX.some(o=>!o.r||!o.r.fin))lxCheck();},60000);
   if(new URLSearchParams(location.search).get('tab')==='log')showTab('log');
