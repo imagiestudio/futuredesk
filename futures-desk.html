@@ -72,7 +72,11 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 .pill{display:inline-block;padding:2px 8px;border-radius:5px;font-size:12px;background:#232a33;color:var(--txt)}
 .pill.ok{background:#12352a;color:#6fe0b3}.pill.mid{background:#3a2f0b;color:#f5cd55}.pill.bad{background:#3b161c;color:#ff9aa8}
 .lxh{margin-top:14px;color:var(--mut);font-size:12px;max-width:760px}.lxh summary{cursor:pointer;color:var(--txt)}
-@media(max-width:700px){.tabsw{margin-left:0;order:3;width:100%;overflow-x:auto}#tabLog{padding:12px 12px 32px}}
+#hmBox{position:relative;height:420px;touch-action:pan-y}#hmCv{position:absolute;inset:0;width:100%;height:100%}
+#hmTip{display:none;position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px;white-space:nowrap;z-index:2}
+#hmInfo{display:flex;flex-wrap:wrap;gap:4px 22px;padding:2px 4px 8px;font-variant-numeric:tabular-nums}
+.hmL{display:inline-block;width:90px;height:8px;border-radius:2px;vertical-align:middle;margin:0 5px;background:linear-gradient(90deg,#13171c,#3a2d0e,#805e0c,#f0b90b,#fff3c4)}
+@media(max-width:700px){#hmBox{height:320px}.tabsw{margin-left:0;order:3;width:100%;overflow-x:auto}#tabLog{padding:12px 12px 32px}}
 </style>
 </head>
 <body>
@@ -101,6 +105,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
     <label>Besar<select id="vHUs"><option value="1">kecil</option><option value="2" selected>sedang</option><option value="3">besar</option></select></label>
     <label>Kolam bawah (harga / rentang)<input id="vHD" placeholder="0.095 atau 0.095-0.093"></label>
     <label>Besar<select id="vHDs"><option value="1">kecil</option><option value="2" selected>sedang</option><option value="3">besar</option></select></label>
+    <span id="vHMsrc" style="flex-basis:100%;order:9;color:var(--mut);font-size:12px"></span>
     <label>Berita<select id="vBerita"><option value="none">belum dicek</option><option value="aman">aman</option><option value="long">katalis Long</option><option value="short">katalis Short</option><option value="veto">risiko (hack/delist)</option><option value="makro">makro ≤4 jam</option></select></label>
     <button id="vNewsBtn" style="align-self:flex-end">Cek berita</button>
     <label>Sinyal<select id="vSinyal"><option value="none">tidak ada</option><option value="long">Long</option><option value="short">Short</option></select></label>
@@ -121,6 +126,14 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 
   <h2>Snapshot data</h2>
   <div class="sumwrap"><pre id="sum">Memuat…</pre><button id="copy">Copy</button></div>
+
+  <h2>Heatmap likuidasi · estimasi Desk</h2>
+  <div class="pn">
+    <div class="hd" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="seg" id="hmV"><button data-v="1w" class="on">1 minggu</button><button data-v="1d">24 jam</button></span><span>sedikit<i class="hmL"></i>banyak · kotak putih = kolam terbesar · garis biru = harga sekarang</span></div>
+    <div id="hmInfo">Memuat…</div>
+    <div id="hmBox"><canvas id="hmCv" role="img" aria-label="Heatmap estimasi likuidasi"></canvas><div id="hmTip"></div></div>
+    <div style="color:var(--mut);font-size:11px;padding:6px 4px">Taksiran dari OI, volume, dan asumsi leverage 25/50/100x di Binance. Bukan data CoinGlass, jadi wajar kalau beda. Verdict Desk selalu pakai peta 1 minggu.</div>
+  </div>
 
   <h2>Chart</h2>
   <div class="grid3">
@@ -198,7 +211,7 @@ const $=s=>document.querySelector(s);
 const DEMO=/demo/.test(location.search);
 const API='https://fapi.binance.com';
 const H4=4*3600e3,TZ=7*3600;
-const IV={'5m':3e5,'15m':9e5,'1h':36e5,'4h':H4,'1d':864e5};
+const IV={'30m':18e5,'5m':3e5,'15m':9e5,'1h':36e5,'4h':H4,'1d':864e5};
 const NM={'5m':'5m','15m':'15m','1h':'1H','4h':'4H','1d':'1D'};
 // Mode: SWING = 1D·4H·15m (derivatif 4H, BTC 4H) · SCALP = 1H·15m·5m (konteks 4H, derivatif 1J, BTC 1H, sesi)
 const MODES={
@@ -275,7 +288,7 @@ const sBma={7:cB.addLineSeries(lineOpt(C.ma7)),25:cB.addLineSeries(lineOpt(C.ma2
 
 // ---------- data ----------
 async function j(path){if(DEMO)return mock(path);const r=await fetch(API+path);if(!r.ok)throw new Error(r.status+' di '+path.split('?')[0]);return r.json();}
-const kl=a=>a.map(x=>({ot:x[0],t:Math.floor(x[0]/1e3)+TZ,o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5],ct:x[6]}));
+const kl=a=>a.map(x=>({ot:x[0],t:Math.floor(x[0]/1e3)+TZ,o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5],ct:x[6],tb:x[9]==null?-1:+x[9]}));
 const lastClosed=k=>k[k.length-1].ct<Date.now()?k.length-1:k.length-2;
 
 async function load(){
@@ -291,6 +304,8 @@ async function load(){
     glb:`/futures/data/globalLongShortAccountRatio?${q}&period=${M.dp}&limit=${M.dl}`,tk:`/futures/data/takerlongshortRatio?${q}&period=${M.dp}&limit=${M.dl}`,
     btc:`/fapi/v1/klines?symbol=BTCUSDT&interval=${M.btc}&limit=200`};
   req.btc1d=`/fapi/v1/klines?symbol=BTCUSDT&interval=1d&limit=200`;
+  req.hk=`/fapi/v1/klines?${q}&interval=30m&limit=337`;req.ho=`/futures/data/openInterestHist?${q}&period=30m&limit=337`;
+  const hv=HMV;if(hv==='1d'){req.hk2=`/fapi/v1/klines?${q}&interval=5m&limit=289`;req.ho2=`/futures/data/openInterestHist?${q}&period=5m&limit=289`;}
   if(MODE==='scalp'){req.k4c=`/fapi/v1/klines?${q}&interval=4h&limit=120`;req.kd=`/fapi/v1/klines?${q}&interval=1d&limit=30`;}
   const keys=Object.keys(req);const res=await Promise.allSettled(keys.map(k=>j(req[k])));
   const D={},fail=[];keys.forEach((k,i)=>{if(res[i].status==='fulfilled')D[k]=res[i].value;else fail.push(k+' ('+res[i].reason.message+')');});
@@ -315,7 +330,10 @@ async function load(){
   if(D.prem)lastNextFund=+D.prem.nextFundingTime;
   summarize(s,{kA,kB,kC,k4c,prem:D.prem,fund,oi,top,glb,tk,kb});
   if(LAST&&LAST.s!==s)resetCoinInputs();
-  LAST={s,mode:MODE,k1:kA,k4:kB,k15:kC,k4c,kd:D.kd?kl(D.kd):null,prem:D.prem,fund,oi,kb,kb1:D.btc1d?kl(D.btc1d):null};syncSL(s);renderVerdict();if(!DEMO)cekBerita(false);
+  const hp=D.prem?+D.prem.markPrice:kB[kB.length-1].c,sc=MODE==='scalp';
+  const hm=D.hk&&D.ho?hmBuild(s,kl(D.hk),D.ho,hp,sc):null;
+  hmPanel(hv==='1d'?(D.hk2&&D.ho2?hmBuild(s,kl(D.hk2),D.ho2,hp,sc):null):hm);
+  LAST={s,hm,mode:MODE,k1:kA,k4:kB,k15:kC,k4c,kd:D.kd?kl(D.kd):null,prem:D.prem,fund,oi,kb,kb1:D.btc1d?kl(D.btc1d):null};syncSL(s);renderVerdict();if(!DEMO)cekBerita(false);
 }
 
 // ---------- ringkasan ----------
@@ -393,7 +411,7 @@ function summarize(s,{kA,kB,kC,k4c,prem,fund,oi,top,glb,tk,kb}){
   if(kb){const i=lastClosed(kb),mi=maInfo(kb,i),r=rsi(kb.map(x=>x.c))[i],bn=MODE==='scalp'?4:6,d=kb[i].c/kb[i-bn].c-1,nb=NM[M.btc];
     L.push(`\n[BTC ${nb}] close ${nf(kb[i].c,0)} · Δ${MODE==='scalp'?'4J':'24H'} ${pct(d)} · RSI ${nf(r,1)} · ${mi.pos} · susunan: ${mi.stack}`);
     add('BTC '+nb,nf(kb[i].c,0)+' ('+pct(d)+')',mi.stack,mi.tone);}
-  L.push(`\nCatatan: label = patokan kasar, bukan sinyal. Heatmap Coinglass dikirim terpisah.`);
+  L.push(`\nCatatan: label = patokan kasar, bukan sinyal. Heatmap Desk = estimasi; heatmap CoinGlass dikirim terpisah.`);
   $('#sum').textContent=L.join('\n');
   const esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   $('#cards').innerHTML=cards.map(c=>`<div class="c"><div class="t">${esc(c.t)}</div><div class="v">${esc(c.v)}</div><div class="l ${c.tone}">${esc(c.l)}</div></div>`).join('');
@@ -403,13 +421,100 @@ function summarize(s,{kA,kB,kC,k4c,prem,fund,oi,top,glb,tk,kb}){
 function mock(path){const u=new URL('https://x'+path),p=u.pathname,q=u.searchParams,lim=+q.get('limit')||100,now=Date.now(),btc=(q.get('symbol')||'').startsWith('BTC');
   const walk=(n,start,vol)=>{let v=start;return Array.from({length:n},()=>(v*=1+(Math.random()-.5)*vol));};
   if(p.endsWith('/klines')){const iv=IV[q.get('interval')];const st=Math.floor(now/iv)*iv-(lim-1)*iv;let pr=btc?51000:0.1;
-    return Array.from({length:lim},(_,i)=>{const o=pr,c=o*(1+(Math.random()-.5)*.04+.0015*Math.sin(i/15));const h=Math.max(o,c)*(1+Math.random()*.01),l=Math.min(o,c)*(1-Math.random()*.01);pr=c;return[st+i*iv,o,h,l,c,Math.random()*1e6,st+(i+1)*iv-1];});}
+    return Array.from({length:lim},(_,i)=>{const o=pr,c=o*(1+(Math.random()-.5)*.04+.0015*Math.sin(i/15));const h=Math.max(o,c)*(1+Math.random()*.01),l=Math.min(o,c)*(1-Math.random()*.01);pr=c;return[st+i*iv,o,h,l,c,Math.random()*1e6,st+(i+1)*iv-1];}).map((x,i,a)=>{if(iv!==18e5&&lim!==289)return x;const e=a[a.length-1][4],z=btc?51000:.1,f=v=>z*Math.pow(v/e,.25);return[x[0],f(x[1]),f(x[2]),f(x[3]),f(x[4]),x[5],x[6]];});}
   if(p.endsWith('premiumIndex'))return{markPrice:btc?'51000':'0.1',lastFundingRate:'0.00012',nextFundingTime:Math.ceil(now/288e5)*288e5};
   if(p.endsWith('fundingRate'))return walk(lim,1,.6).map((v,i)=>({fundingTime:now-(lim-i)*288e5,fundingRate:(v-1)*.0003+.00005}));
-  const ts=i=>Math.floor(now/H4)*H4-(lim-1-i)*H4;
-  if(p.endsWith('openInterestHist'))return walk(lim,4e7,.05).map((v,i)=>({timestamp:ts(i),sumOpenInterestValue:v}));
+  const pv=IV[q.get('period')]||H4,ts=i=>Math.floor(now/pv)*pv-(lim-1-i)*pv;
+  if(p.endsWith('openInterestHist'))return walk(lim,4e7,.05).map((v,i)=>({timestamp:ts(i),sumOpenInterestValue:v,sumOpenInterest:v*10}));
   if(p.endsWith('takerlongshortRatio'))return walk(lim,1,.15).map((v,i)=>({timestamp:ts(i),buySellRatio:v}));
   return walk(lim,1.4,.08).map((v,i)=>({timestamp:ts(i),longShortRatio:v}));}
+
+// ---------- HEATMAP LIKUIDASI (estimasi sendiri dari data Binance, bukan CoinGlass) ----------
+// Tiap batang: OI bertambah = posisi baru di harga batang itu -> titik likuidasi ditaksir per leverage.
+// Kolam bertahan sampai disentuh harga, lalu hilang.
+const HM_CFG={bins:200,putar:.01,min:48,
+  lev:[[25,.34],[50,.33],[100,.33]],mm:.004}; // dikalibrasi ke CoinGlass Model 1 · Pair · 1 week (25 Des 2026)
+let HMV='1w';
+function hmBuild(sym,k,oiRaw,price,scalp){
+  if(!k||!oiRaw||k.length<2||!(price>0))return null;
+  const iv=k[1].ot-k[0].ot,O=new Map(oiRaw.map(x=>[Math.round(+x.timestamp/iv)*iv,+x.sumOpenInterest]));
+  k=k.filter(b=>O.has(b.ot)||O.has(b.ot+iv));const n=k.length;if(n<HM_CFG.min)return null;
+  const cf=HM_CFG,N=HM_CFG.bins;
+  const lo=Math.min(...k.map(b=>b.l)),hi=Math.max(...k.map(b=>b.h)),R=Math.min(.25,Math.max(.04,(hi/lo-1)*.8));
+  const y0=Math.log(Math.min(lo,price*(1-R))*.995),y1=Math.log(Math.max(hi,price*(1+R))*1.005),dy=(y1-y0)/N;
+  const bin=p=>Math.floor((Math.log(p)-y0)/dy),pAt=i=>Math.exp(y0+i*dy);
+  // qty per bin: long (likuidasi di bawah harga) dan short (di atas harga)
+  const A=new Float64Array(N),B=new Float64Array(N),grid=new Float32Array(n*N);
+  // disentuh = bin yang TITIK TENGAHNYA sudah dilewati harga
+  const wipe=(l,h)=>{for(let i=Math.max(0,Math.ceil((Math.log(l)-y0)/dy-.5));i<N;i++)A[i]=0;for(let i=Math.min(N-1,Math.floor((Math.log(h)-y0)/dy-.5));i>=0;i--)B[i]=0;};
+  for(let x=0;x<n;x++){const b=k[x];wipe(b.l,b.h);
+    const a=O.get(b.ot),z=O.get(b.ot+iv);
+    if(a>0&&z>0){const ch=Math.min(b.v*HM_CFG.putar,a*.1),buka=Math.max(z-a,0)+ch,beli=b.v>0&&b.tb>=0?Math.min(1,b.tb/b.v):.5;
+      for(const f of [.2,.5,.8]){const e=b.l+(b.h-b.l)*f;
+        for(const [L,w] of cf.lev){const q=buka*w/3,pl=e*(1-1/L)/(1-cf.mm),ps=e*(1+1/L)/(1+cf.mm),i=bin(pl),m=bin(ps);
+          // titik yang sudah kelewat close batang ini tidak dihitung
+          if(i>=0&&i<N&&pl<b.c)A[i]+=q*2*beli;if(m>=0&&m<N&&ps>b.c)B[m]+=q*2*(1-beli);}}}
+    for(let i=0;i<N;i++)grid[x*N+i]=(A[i]+B[i])*pAt(i+.5);}
+  wipe(price,price);for(let i=0;i<N;i++)grid[(n-1)*N+i]=(A[i]+B[i])*pAt(i+.5);
+  // kolam = puncak + tetangga >= 50% puncak, lebar maks 2,5%, tidak nempel harga
+  const now=grid.slice((n-1)*N),dMin=scalp?.0015:.003,dMax=scalp?.06:.25;
+  const side=up=>{const s=new Float64Array(N);for(let i=0;i<N;i++){const p=pAt(i+.5),d=up?p/price-1:1-p/price;if(d>=dMin&&d<=dMax)s[i]=now[i];}
+    const out=[];for(let r=0;r<4;r++){let t=0;for(let i=1;i<N;i++)if(s[i]>s[t])t=i;const pk=s[t];if(!(pk>0))break;
+      let a=t,b=t,w=Math.max(1,Math.floor(.025/dy)),m=pk;
+      while(b-a+1<w){const l=a>0?s[a-1]:0,h=b<N-1?s[b+1]:0,v=Math.max(l,h);if(v<pk*.5)break;if(l>=h)a--;else b++;m+=v;}
+      out.push({lo:pAt(a),hi:pAt(b+1),usd:m});for(let i=Math.max(0,a-1);i<=Math.min(N-1,b+1);i++)s[i]=0;}
+    return out.sort((p,q)=>q.usd-p.usd);};
+  const U=side(true),D=side(false),mx=Math.max(U[0]?.usd||0,D[0]?.usd||0);
+  for(const z of [...U,...D]){const r=z.usd/mx;z.s=r>=.75?3:r>=.4?2:1;}
+  return{sym,k,n,N,iv,grid,y0,y1,price,up:U,dn:D,jam:n*iv/36e5};
+}
+const HM_SZ=['','kecil','sedang','besar'];
+const hmRng=z=>fp(z.lo)+'–'+fp(z.hi);
+// amber satu hue: gelap -> terang
+const HM_RAMP=[[19,23,28],[58,45,14],[128,94,12],[240,185,11],[255,243,196]];
+const hmCol=v=>{const x=Math.max(0,Math.min(1,v))*(HM_RAMP.length-1),i=Math.min(HM_RAMP.length-2,Math.floor(x)),f=x-i;return HM_RAMP[i].map((c,j)=>Math.round(c+(HM_RAMP[i+1][j]-c)*f));};
+let HMD=null;
+function hmDraw(){
+  const cv=$('#hmCv'),box=cv.parentElement,W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;
+  const dpr=window.devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  g.font='11px Inter,system-ui,sans-serif';g.textBaseline='middle';
+  if(!HMD){g.fillStyle=C.txt;g.textAlign='center';g.fillText('Heatmap belum ada: data OI kurang (koin baru?) atau gagal dimuat',W/2,H/2);return;}
+  const M=HMD,pw=W-74,ph=H-22,X=i=>i/M.n*pw,Y=p=>(M.y1-Math.log(p))/(M.y1-M.y0)*ph;M.geo={pw,ph};
+  const nz=[...M.grid].filter(v=>v>0).sort((a,b)=>a-b),top=nz[Math.floor(nz.length*.99)]||1;
+  const off=document.createElement('canvas');off.width=M.n;off.height=M.N;const og=off.getContext('2d'),im=og.createImageData(M.n,M.N);
+  for(let x=0;x<M.n;x++)for(let i=0;i<M.N;i++){const c=hmCol(Math.pow(M.grid[x*M.N+i]/top,.7)),o=((M.N-1-i)*M.n+x)*4;im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=255;}
+  og.putImageData(im,0,0);g.imageSmoothingEnabled=false;g.drawImage(off,0,0,pw,ph);
+  const cw=Math.max(1,pw/M.n*.6);M.k.forEach((b,i)=>{const x=X(i+.5);g.fillStyle=b.c>=b.o?C.up:C.dn;g.fillRect(x-.5,Y(b.h),1,Math.max(1,Y(b.l)-Y(b.h)));const a=Y(Math.max(b.o,b.c));g.fillRect(x-cw/2,a,cw,Math.max(1,Y(Math.min(b.o,b.c))-a));});
+  g.textAlign='left';g.fillStyle=C.txt;const yP=Y(M.price),used=[yP];
+  const free=y=>used.every(u=>Math.abs(u-y)>14);
+  const tag=(z)=>{if(!z)return;const a=Y(z.hi),b=Y(z.lo),m=(a+b)/2;g.strokeStyle='#e6e8eb';g.lineWidth=1;g.strokeRect(pw*.86,a-1,pw*.14-1,Math.max(3,b-a+2));if(free(m)){g.fillStyle='#e6e8eb';g.fillText(fp((z.lo+z.hi)/2),pw+6,m);used.push(m);}};
+  tag(M.up[0]);tag(M.dn[0]);
+  g.fillStyle=C.txt;for(let i=0;i<=8;i++){const y=8+(ph-16)*i/8,p=Math.exp(M.y1-y/ph*(M.y1-M.y0));if(free(y))g.fillText(fp(p),pw+6,y);}
+  g.setLineDash([4,3]);g.strokeStyle='#4aa3ff';g.beginPath();g.moveTo(0,yP);g.lineTo(pw,yP);g.stroke();g.setLineDash([]);
+  g.fillStyle='#4aa3ff';g.fillRect(pw+2,yP-8,72,16);g.fillStyle='#0b0e11';g.fillText(fp(M.price),pw+6,yP);
+  g.fillStyle=C.txt;g.textAlign='center';const st=Math.max(1,Math.ceil(M.n/Math.max(2,Math.floor(pw/110))));for(let i=Math.floor(st/2);i<M.n;i+=st){const x=X(i+.5);if(x>30&&x<pw-30)g.fillText(wibFull(M.k[i].ot).slice(5,16),x,ph+12);}
+}
+function hmPanel(M){
+  HMD=M;hmDraw();const el=$('#hmInfo');
+  if(!M){el.textContent='Verdict jalan tanpa heatmap, atau isi kolam manual di form.';return;}
+  const L=(z,up)=>z?`<span class="${up?'b':'s'}">${up?'▲ Atas':'▼ Bawah'}</span> <b>${hmRng(z)}</b> · ${HM_SZ[z.s]} · ${up?'+':'−'}${nf(Math.abs((up?z.lo:z.hi)/M.price-1)*100,1)}%`:`${up?'▲ Atas':'▼ Bawah'}: tidak ada kolam jelas`;
+  el.innerHTML=`<span>${L(M.up[0],true)}</span><span>${L(M.dn[0],false)}</span>`+(M.iv===18e5&&M.jam<144?`<span style="color:var(--acc)">⚠️ data baru ${nf(M.jam/24,1)} hari, peta masih tipis</span>`:'');
+}
+// isian otomatis form: hanya dari peta 1 minggu
+function hmAuto(){const M=LAST&&LAST.hm;return M&&(M.up[0]||M.dn[0])?M:null;}
+function hmHint(){const M=hmAuto(),u=document.getElementById('vHU'),d=document.getElementById('vHD'),man=!!(u.value.trim()||d.value.trim());
+  u.placeholder=!man&&M&&M.up[0]?'auto '+hmRng(M.up[0]):'0.111 atau 0.111-0.114';d.placeholder=!man&&M&&M.dn[0]?'auto '+hmRng(M.dn[0]):'0.095 atau 0.095-0.093';
+  for(const id of ['vHUs','vHDs'])document.getElementById(id).disabled=!man&&!!M;
+  document.getElementById('vHMsrc').textContent=man?'🗺 Kolam: isian manual':M?'🗺 Kolam: otomatis dari heatmap Desk · isi manual = menimpa':'🗺 Kolam: belum ada';}
+function initHm(){
+  $('#hmV').onclick=e=>{const v=e.target.dataset.v;if(!v||v===HMV)return;HMV=v;[...$('#hmV').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v));load();};
+  const box=$('#hmBox'),tip=$('#hmTip');new ResizeObserver(hmDraw).observe(box);
+  box.onpointermove=e=>{const M=HMD;if(!M||!M.geo)return;const r=box.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(x<0||y<0||x>=M.geo.pw||y>=M.geo.ph){tip.style.display='none';return;}
+    const i=Math.floor(x/M.geo.pw*M.n),b=Math.min(M.N-1,Math.floor((1-y/M.geo.ph)*M.N)),p=Math.exp(M.y0+(b+.5)/M.N*(M.y1-M.y0)),v=M.grid[i*M.N+b];
+    tip.innerHTML=`${wibFull(M.k[i].ot)}<br>Harga <b>${fp(p)}</b> (${pct(p/M.price-1,1)} dari sekarang)<br>Estimasi likuidasi <b>${v>0?'$'+usd(v):'–'}</b>`;
+    tip.style.display='block';tip.style.left=Math.max(0,Math.min(x+14,r.width-tip.offsetWidth-4))+'px';tip.style.top=Math.max(0,Math.min(y+14,r.height-tip.offsetHeight-4))+'px';};
+  box.onpointerleave=()=>tip.style.display='none';
+}
 
 // ===================== VERDICT ENGINE (TRIAL v2) =====================
 // Parameter default = rules.json v0.1. Kalau rules.json ada di repo, nilainya menimpa default ini.
@@ -449,7 +554,11 @@ function inputs(){const g=id=>document.getElementById(id);const num=id=>{const v
   // kolam boleh 1 harga atau rentang "0.7395-0.726": hU/hD = tepi terdekat, hUf/hDf = tepi terjauh
   const rng=id=>String(g(id).value).split(/\s*[-–]\s*/).map(x=>parseFloat(x.replace(',','.'))).filter(v=>isFinite(v)&&v>0);
   const u=rng('vHU'),d=rng('vHD');
-  return{saldo:num('vSaldo'),hU:u.length?Math.min(...u):null,hUf:u.length?Math.max(...u):null,hUs:+g('vHUs').value,hD:d.length?Math.max(...d):null,hDf:d.length?Math.min(...d):null,hDs:+g('vHDs').value,slN:+g('vSLn').value,berita:g('vBerita').value,sinyal:g('vSinyal').value};}
+  // form kosong dua-duanya -> pakai heatmap Desk 1 minggu ; satu saja diisi manual -> manual penuh (ukurannya beda skala)
+  const M=u.length||d.length?null:hmAuto(),a=M&&M.up[0],b=M&&M.dn[0];
+  const kol=M?{hU:a?a.lo:null,hUf:a?a.hi:null,hUs:a?a.s:0,hD:b?b.hi:null,hDf:b?b.lo:null,hDs:b?b.s:0}
+    :{hU:u.length?Math.min(...u):null,hUf:u.length?Math.max(...u):null,hUs:+g('vHUs').value,hD:d.length?Math.max(...d):null,hDf:d.length?Math.min(...d):null,hDs:+g('vHDs').value};
+  return{saldo:num('vSaldo'),hmSrc:M?'desk':u.length||d.length?'manual':'',...kol,slN:+g('vSLn').value,berita:g('vBerita').value,sinyal:g('vSinyal').value};}
 const hariWib=()=>wibFull(Date.now()).slice(0,10);
 function saveInputs(){try{const I=inputs();localStorage.setItem('fd_saldo',I.saldo??'');if(LAST)localStorage.setItem('fd_sl_'+LAST.s,JSON.stringify({d:hariWib(),n:I.slN}));}catch(e){}}
 // hitungan SL disimpan per koin dan kembali ke 0 tiap ganti hari (WIB)
@@ -480,7 +589,7 @@ function verdict(){
   if((j15===1&&j1<.5)||(j15===0&&j1>.5)){j15=.5;cross+=cross?' (melawan 1D, tidak dihitung)':'';}
   let jh=null;
   if(I.hU!=null||I.hD!=null){if(I.hU!=null&&I.hD!=null){jh=I.hUs>I.hDs?1:I.hDs>I.hUs?0:(Math.abs(I.hU-price)<Math.abs(price-I.hD)?1:0);}else jh=I.hU!=null?1:0;}
-  else warn.push(`Heatmap ${SC?'24h/1W':'1W'} belum diisi → juri heatmap tidak ikut voting`);
+  else warn.push('Heatmap Desk tidak tersedia dan form kosong → juri heatmap tidak ikut voting');
   const jb=I.berita==='long'?1:I.berita==='short'?0:null;
   const js=I.sinyal==='long'?1:I.sinyal==='short'?0:null;
   // ---- FILTER ----
@@ -668,6 +777,19 @@ function verdict(){
   // breakdown
   const bd=!SC&&P&&!caps.length&&p>=R.rencana.breakdown_min&&((dir===1&&j1>.5&&j4>.5)||(dir===-1&&j1<.5&&j4<.5));
   const src=v=>SRC.get(v)||'';
+  // ---- TP AMAN (sama dengan entry-decider §5): level reaksi pertama dari entry, 0,25% sebelum level ----
+  if(P){const d=dir,e=SC?P.entry:P.E1,cand=[];
+    const put=(v,t)=>{if(v!=null&&isFinite(v)&&v>0)cand.push({v,t});};
+    put(ma7_4,'MA7 '+NMd);put(ma25_4,'MA25 '+NMd);
+    if(SC)[...pv4.H,...pv4.L,...pv4b.H,...pv4b.L].forEach(v=>put(v,'high/low 15m'));else [...pv15.H,...pv15.L].forEach(v=>put(v,'high/low 15m'));
+    put(d===1?hi24:lo24,d===1?'high 24H':'low 24H');put(d===1?I.hU:I.hD,'kolam heatmap');
+    {const m=Math.pow(10,Math.floor(Math.log10(e))-1);put(+((d===1?Math.floor(e/m+1e-9)+1:Math.ceil(e/m-1e-9)-1)*m).toPrecision(8),'angka bulat');}
+    const jarak=v=>d*(v/e-1),min=.0015,cap=Math.max(min,SC?(hs?hs.exp*.5:Infinity):(atr4||Infinity)/3/e);
+    const c=cand.map(x=>({t:'sebelum '+x.t+' '+fp(x.v),v:x.v*(1-d*.0025)})).filter(x=>jarak(x.v)>=min).sort((a,b)=>jarak(a.v)-jarak(b.v))[0];
+    let a=c||{v:P.TP1,t:'sama dengan TP1'};
+    if(jarak(a.v)>cap)a={v:e*(1+d*cap),t:SC?'batas 0,5× gerak jam ini':'batas ⅓ ATR 4H'};
+    if(jarak(a.v)>=jarak(P.TP1))a={v:P.TP1,t:'sama dengan TP1'};
+    P.aman=a.v;P.amanT=a.t;P.rrA=Math.abs(a.v-P.entry)/(Math.abs(P.entry-P.SL)||1e-12);}
   return{wait:label==='TUNGGU'?wait:null,conf,knife,slN,kolNear,SC,NB,NMd,NS,ses,hs,tStop,ctx4,btc1h,newL,swTF,why,whyT,src,sup:sup.slice(0,3),res:res.slice(0,3),s,price,now,dir,p,pL,pS,label,P,sz,half,caps,warn,notes,jejak,squeeze,rem,btcF,tidur,n4,saranB,bd,
     juri:{j1,j4,j15,jh,jb,js,sd1,sd4,st:st1.dir[i1],rsi12,K,Dv,cross},atap,lantai,I,fcur,fz};
 }
@@ -704,6 +826,8 @@ function fmtVerdict(V){
   L.push(`- → ${arah.toLowerCase()} ${lok}${V.atap?` · atap ${fp(V.atap)}`:''}${V.lantai?` · lantai ${fp(V.lantai)}`:''}`);
   const lv=a=>a.map(v=>`${fp(v)} (${V.src(v)})`).join(' · ');
   L.push(`- 📍 Atap: ${lv(V.res)||'–'}`);L.push(`- 📍 Lantai: ${lv(V.sup)||'–'}`);
+  if(I.hmSrc){const z=(a,b,k)=>a==null?'–':`${fp(Math.min(a,b))}${a===b?'':'–'+fp(Math.max(a,b))} (${HM_SZ[k]})`;
+    L.push(`- 🗺 Kolam ${I.hmSrc==='desk'?'(heatmap Desk)':'(manual)'}: atas ${z(I.hU,I.hUf,I.hUs)} · bawah ${z(I.hD,I.hDf,I.hDs)}${juri.jh!=null?` · condong ${juri.jh>.5?'Long':'Short'}`:''}`);}
   if(P&&!V.wait&&!(V.conf&&V.conf.ok))L.push(`- 📍 E1 dari: ${V.src(P.E1)||(P.inZone?'harga sekarang':'tepi zona')} · E2 dari: ${V.src(P.E2)||'zona'}`);
   if(P&&label==='SKIP'&&p>=RULES.label.tunggu)L.push('','_Rencana tidak disarankan (R:R kurang). Ditampilkan cuma buat perbandingan:_ '+`${dir===1?'Long':'Short'} ${fp(P.E1)} + ${fp(P.E2)} · SL ${fp(P.SL)} · TP1 ${fp(P.TP1)} · TP2 ${fp(P.TP2)}`);
   if(P&&V.wait){const up=dir===1,lvl=V.wait==='kolam'?V.kolNear:P.zone;
@@ -725,7 +849,7 @@ function fmtVerdict(V){
       L.push(`1. ${ic} **${e}**${sz1}${half?' · size ½':''} · SL ${fp(P.SL)} (−${pc(P.SL,P.entry)}) · TP1 ${fp(P.TP1)} (+${pc(P.TP1,P.entry)}) · TP2 ${fp(P.TP2)} (+${pc(P.TP2,P.entry)})`);
       L.push(`2. ⏱ **Time-stop ${wib(V.tStop)} WIB** · belum TP1 → tutup Market · Limit belum terisi → batalkan`);
       L.push(`3. ❌ Close 15m ${dir===1?'di bawah':'di atas'} ${fp(P.SL*(dir===1?1.002:.998))} → tutup / batalkan`);
-      L.push(`4. TP1 kena → SL ke Break Even`);}
+      }
     else{
     const aggr=ag||half?' · size ½':'';
     L.push(`1. ${ic} **Limit ${kind} ${fp(P.E1)} + ${fp(P.E2)}**${each}${aggr} · SL ${fp(P.SL)} (−${pc(P.SL,P.entry)}) · TP ${fp(tp)} (+${pc(tp,P.entry)})`);
@@ -737,18 +861,19 @@ function fmtVerdict(V){
       L.push(`${n++}. ⏰ Cek lagi jam ${V.swTF==='1D'?'07:00 WIB (close 1D)':wib(n4)+' WIB'}`);}
     }
   }
+  if(P&&label!=='SKIP'&&!V.wait)L.push('',`🛡 **TP aman ${dir===1?'Long':'Short'}: ${fp(P.aman)}** (+${pc(P.aman,P.entry)} · R:R ${nf(P.rrA,2)}) · ${P.amanT} → tutup 50% + SL ke BE${P.rrA<.5?' · tipis, cukup buat geser SL ke BE':''}`);
   L.push('',I.berita==='none'?'⚠️ Berita belum dicek (isi pilihan Berita, atau tanya Claude)':I.berita==='aman'?'✅ Berita: tidak ada berita material':`⚠️ Berita: ${{long:'katalis Long',short:'katalis Short',veto:'risiko (veto Long)',makro:'makro ≤4 jam'}[I.berita]}`);
   if(jejak.length)L.push('🐋 '+jejak.map(x=>x.t).join(' · '));else L.push('🐋 netral');
   if(P&&(label==='SIAP'||label==='MASUK'||label==='TUNGGU')&&I.saldo&&!V.wait){
     let k=`🧮 KALK: ${arah} · entry ${kx(P.entry)} · SL ${kx(P.SL)} · TP1 ${kx(P.TP1)} · TP2 ${kx(P.TP2)} · saldo ${kx(I.saldo)} · risiko ${RULES.profil.risiko_pct}`;
     if(label!=='MASUK'&&!SC)k+=` · agresif ${kx(P.E1)}`;
-    k+=` · saran ${SC?'A':V.saranB?'B':'A'} · mode ${SC?'scalp':'swing'+V.swTF.toLowerCase()}`;
+    k+=` · saran ${SC?'A':V.saranB?'B':'A'} · mode ${SC?'scalp':'swing'+V.swTF.toLowerCase()} · tpaman ${kx(P.aman)} · sumber desk`;
     V.kalk=k;L.push('','```',k,'```');
   }
   return L.join('\n');
 }
 function renderVerdict(){
-  const V=verdict();LASTV=V;const el=document.getElementById('vOut');if(!el)return;
+  hmHint();const V=verdict();LASTV=V;const el=document.getElementById('vOut');if(!el)return;
   const txt=fmtVerdict(V);el.dataset.raw=txt;el.innerHTML=mdRender(txt);
   const tag=document.getElementById('vTag');if(tag&&V&&!V.err)tag.textContent=`${V.label} ${V.dir===1?'LONG':'SHORT'} ${V.p}% · rules: ${RULES._src||'default'}`;
   const vm=document.getElementById('vMode');if(vm)vm.textContent=V&&!V.err?(V.SC?'· ⚡ SCALP 15m':'· 🌊 SWING '+V.swTF):'';
@@ -756,14 +881,14 @@ function renderVerdict(){
 function logVerdict(){
   const V=LASTV;if(!V||V.err)return;
   const row={waktu:wibFull(V.now),pair:V.s,mode:V.SC?'SCALP':'SWING '+V.swTF,harga:kx(V.price),label:V.label,arah:V.dir===1?'LONG':'SHORT',peluang:V.p,
-    E1:kx(V.P?.E1),E2:kx(V.P?.E2),SL:kx(V.P?.SL),TP1:kx(V.P?.TP1),TP2:kx(V.P?.TP2),alasan:[...V.why,...V.whyT].join(' | '),rr2:V.P?nf(V.P.rr2,2):'',filter:V.caps.join(' | '),verdict_skill:'',hasil:''};
+    E1:kx(V.P?.E1),E2:kx(V.P?.E2),SL:kx(V.P?.SL),TPaman:kx(V.P?.aman),TP1:kx(V.P?.TP1),TP2:kx(V.P?.TP2),alasan:[...V.why,...V.whyT].join(' | '),rr2:V.P?nf(V.P.rr2,2):'',filter:V.caps.join(' | '),heatmap:V.I.hmSrc?`${V.I.hmSrc}: atas ${kx(V.I.hU)} bawah ${kx(V.I.hD)}`:'',verdict_skill:'',hasil:''};
   let a=[];try{a=JSON.parse(localStorage.getItem('fd_log')||'[]');}catch(e){}
   a.push(row);try{localStorage.setItem('fd_log',JSON.stringify(a));}catch(e){}
   document.getElementById('vLogN').textContent=a.length+' tercatat';
 }
 function exportLog(){
   let a=[];try{a=JSON.parse(localStorage.getItem('fd_log')||'[]');}catch(e){}
-  if(!a.length)return;const cols=Object.keys(a[0]);
+  if(!a.length)return;const cols=[...new Set(a.flatMap(x=>Object.keys(x)))];
   const csv=[cols.join(','),...a.map(r=>cols.map(c=>'"'+String(r[c]??'').replace(/"/g,'""')+'"').join(','))].join('\n');
   const b=new Blob([csv],{type:'text/csv'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='futures-desk-log.csv';l.click();
 }
@@ -1045,7 +1170,8 @@ function lxParseOne(line,all,pairHint,now){
   const s=o.dir==='LONG'?1:-1;
   if(!o.dir)o.err='Arah Long/Short nggak kebaca.';
   else if(!o.entry||!o.sl||!o.tp1)o.err='Belum ketemu: '+[['entry',o.entry],['SL',o.sl],['TP1',o.tp1]].filter(x=>!x[1]).map(x=>x[0]).join(', ')+'.';
-  else if(!o.aman)o.err='TP aman nggak ada. Tempel verdict dari chat, bukan dari Desk.';
+  else if(/sumber\s+desk/i.test(L))o.err='Ini verdict Desk. Log ini khusus verdict dari chat.';
+  else if(!o.aman)o.err='TP aman nggak ada. Tempel verdict dari chat.';
   else if(!((o.entry-o.sl)*s>0&&(o.aman-o.entry)*s>0&&(o.tp1-o.aman)*s>=0))o.err='Angkanya nggak urut (SL, entry, TP aman, TP1). Cek lagi.';
   else if(!o.pair){o.err='Koinnya nggak kebaca. Isi kotak Koin, lalu Tambah.';o.needPair=true;}
   return o;
@@ -1217,6 +1343,7 @@ $('#sym').value=(qs||saved||'BTCUSDT').toUpperCase();
 const qm=new URLSearchParams(location.search).get('m');let sm=null;try{sm=localStorage.getItem('fd_mode');}catch(e){}
 setMode(qm||sm||'swing');
 initVerdictUI();
+initHm();
 initLog();
 loadRules().then(load);
 </script>
