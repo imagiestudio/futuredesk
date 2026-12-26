@@ -68,8 +68,11 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 #lxMsg{min-height:22px;margin-top:8px;font-size:13px}#lxMsg button{padding:2px 8px;margin-left:8px;font-size:12px}
 #lxFilter button.on{color:var(--acc)}
 .lxf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.lxf input{width:260px;text-transform:none}.lxf select{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:7px 8px;font:inherit}.lxf .act{border-color:var(--acc)}
-#lxTab td.nt{white-space:normal;text-align:left;min-width:200px;max-width:280px}#lxTab .nb{border:0;background:transparent;padding:2px 4px;text-align:left;font:inherit;color:var(--txt);white-space:pre-wrap;overflow-wrap:anywhere;width:100%}#lxTab .nb:hover{background:#1b2027}#lxTab .nb.e{color:var(--mut);font-size:12px}
-#lxTab td.nt textarea{min-width:220px;font:13px/1.45 Inter,system-ui,sans-serif}
+#lxTab td.nt{text-align:left;width:170px;max-width:170px}#lxTab .nb{display:block;border:0;background:transparent;padding:2px 4px;text-align:left;font:inherit;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}#lxTab .nb:hover{background:#1b2027}#lxTab .nb.e{color:var(--mut);font-size:12px}
+#lxPop{position:absolute;z-index:20;width:320px;max-width:calc(100vw - 24px);background:#1b2027;border:1px solid #3a414b;border-radius:8px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.55);font-size:13px;line-height:1.5}
+#lxPop[hidden]{display:none}#lxPop.tip{pointer-events:none}#lxPop .tx{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto}
+#lxPop .ft{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;color:var(--mut);font-size:11px}#lxPop .ft button{padding:4px 10px;font-size:12px}
+#lxPop textarea{display:block;width:100%;background:var(--bg);border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:8px 10px;font:13px/1.45 Inter,system-ui,sans-serif;resize:vertical}
 #lxTab td,#lxTab th{white-space:nowrap}#lxTab td.tl,#lxTab th.tl{text-align:left}#lxTab small{color:var(--mut)}
 #lxTab input{width:auto;accent-color:var(--acc)}#lxTab .x{border:0;background:transparent;color:var(--mut);padding:4px 8px}
 .pill{display:inline-block;padding:2px 8px;border-radius:5px;font-size:12px;background:#232a33;color:var(--txt)}
@@ -78,6 +81,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 #hmBox{position:relative;height:420px;touch-action:pan-y}#hmCv{position:absolute;inset:0;width:100%;height:100%}
 #hmTip{display:none;position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px;white-space:nowrap;z-index:2}
 #hmInfo{display:flex;flex-wrap:wrap;gap:4px 22px;padding:2px 4px 8px;font-variant-numeric:tabular-nums}
+.hmK{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px;border:1px solid var(--k);background:color-mix(in srgb,var(--k) 35%,transparent)}
 .hmL{display:inline-block;width:90px;height:8px;border-radius:2px;vertical-align:middle;margin:0 5px;background:linear-gradient(90deg,#13171c,#3a2d0e,#805e0c,#f0b90b,#fff3c4)}
 @media(max-width:700px){#hmBox{height:320px}.tabsw{margin-left:0;order:3;width:100%;overflow-x:auto}#tabLog{padding:12px 12px 32px}}
 </style>
@@ -132,7 +136,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 
   <h2>Heatmap likuidasi · estimasi Desk</h2>
   <div class="pn">
-    <div class="hd" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="seg" id="hmV"><button data-v="1w" class="on">1 minggu</button><button data-v="1d">24 jam</button></span><span>sedikit<i class="hmL"></i>banyak · kotak putih = kolam terbesar · garis biru = harga sekarang</span></div>
+    <div class="hd" style="flex-wrap:wrap;gap:8px;align-items:center"><span class="seg" id="hmV"><button data-v="1w" class="on">1 minggu</button><button data-v="1d">24 jam</button><button data-v="12h">12 jam</button></span><span>sedikit<i class="hmL"></i>banyak · <i class="hmK" style="--k:var(--dn)"></i>kolam atas (calon resistance) · <i class="hmK" style="--k:var(--up)"></i>kolam bawah (calon support) · garis biru = harga sekarang</span></div>
     <div id="hmInfo">Memuat…</div>
     <div id="hmBox"><canvas id="hmCv" role="img" aria-label="Heatmap estimasi likuidasi"></canvas><div id="hmTip"></div></div>
     <div style="color:var(--mut);font-size:11px;padding:6px 4px">Taksiran dari OI, volume, dan asumsi leverage 25/50/100x di Binance. Bukan data CoinGlass, jadi wajar kalau beda. Verdict Desk selalu pakai peta 1 minggu.</div>
@@ -317,7 +321,7 @@ async function load(){
     btc:`/fapi/v1/klines?symbol=BTCUSDT&interval=${M.btc}&limit=200`};
   req.btc1d=`/fapi/v1/klines?symbol=BTCUSDT&interval=1d&limit=200`;
   req.hk=`/fapi/v1/klines?${q}&interval=30m&limit=337`;req.ho=`/futures/data/openInterestHist?${q}&period=30m&limit=337`;
-  const hv=HMV;if(hv==='1d'){req.hk2=`/fapi/v1/klines?${q}&interval=5m&limit=289`;req.ho2=`/futures/data/openInterestHist?${q}&period=5m&limit=289`;}
+  const hv=HMV,hl=hv==='12h'?145:289;if(hv!=='1w'){req.hk2=`/fapi/v1/klines?${q}&interval=5m&limit=${hl}`;req.ho2=`/futures/data/openInterestHist?${q}&period=5m&limit=${hl}`;}
   if(MODE==='scalp'){req.k4c=`/fapi/v1/klines?${q}&interval=4h&limit=120`;req.kd=`/fapi/v1/klines?${q}&interval=1d&limit=30`;}
   const keys=Object.keys(req);const res=await Promise.allSettled(keys.map(k=>j(req[k])));
   const D={},fail=[];keys.forEach((k,i)=>{if(res[i].status==='fulfilled')D[k]=res[i].value;else fail.push(k+' ('+res[i].reason.message+')');});
@@ -344,7 +348,7 @@ async function load(){
   if(LAST&&LAST.s!==s)resetCoinInputs();
   const hp=D.prem?+D.prem.markPrice:kB[kB.length-1].c,sc=MODE==='scalp';
   const hm=D.hk&&D.ho?hmBuild(s,kl(D.hk),D.ho,hp,sc):null;
-  hmPanel(hv==='1d'?(D.hk2&&D.ho2?hmBuild(s,kl(D.hk2),D.ho2,hp,sc):null):hm);
+  hmPanel(hv!=='1w'?(D.hk2&&D.ho2?hmBuild(s,kl(D.hk2),D.ho2,hp,sc):null):hm);
   LAST={s,hm,mode:MODE,k1:kA,k4:kB,k15:kC,k4c,kd:D.kd?kl(D.kd):null,prem:D.prem,fund,oi,kb,kb1:D.btc1d?kl(D.btc1d):null};syncSL(s);renderVerdict();if(!DEMO)cekBerita(false);
 }
 
@@ -496,11 +500,18 @@ function hmDraw(){
   const off=document.createElement('canvas');off.width=M.n;off.height=M.N;const og=off.getContext('2d'),im=og.createImageData(M.n,M.N);
   for(let x=0;x<M.n;x++)for(let i=0;i<M.N;i++){const c=hmCol(Math.pow(M.grid[x*M.N+i]/top,.7)),o=((M.N-1-i)*M.n+x)*4;im.data[o]=c[0];im.data[o+1]=c[1];im.data[o+2]=c[2];im.data[o+3]=255;}
   og.putImageData(im,0,0);g.imageSmoothingEnabled=false;g.drawImage(off,0,0,pw,ph);
+  // overlay kolam terbesar: merah = atas, hijau = bawah. Digambar sebelum candle biar candle tetap jelas
+  const zona=(z,rgb)=>{if(!z)return;const m=(Y(z.hi)+Y(z.lo))/2,h=Math.max(8,Y(z.lo)-Y(z.hi)),a=m-h/2;
+    g.fillStyle=`rgba(${rgb},.3)`;g.fillRect(0,a,pw,h);g.fillStyle=`rgb(${rgb})`;g.fillRect(0,a-1,pw,1.5);g.fillRect(0,a+h-.5,pw,1.5);};
+  const RU='246,70,93',RD='46,189,133';zona(M.up[0],RU);zona(M.dn[0],RD);
   const cw=Math.max(1,pw/M.n*.6);M.k.forEach((b,i)=>{const x=X(i+.5);g.fillStyle=b.c>=b.o?C.up:C.dn;g.fillRect(x-.5,Y(b.h),1,Math.max(1,Y(b.l)-Y(b.h)));const a=Y(Math.max(b.o,b.c));g.fillRect(x-cw/2,a,cw,Math.max(1,Y(Math.min(b.o,b.c))-a));});
   g.textAlign='left';g.fillStyle=C.txt;const yP=Y(M.price),used=[yP];
   const free=y=>used.every(u=>Math.abs(u-y)>14);
-  const tag=(z)=>{if(!z)return;const a=Y(z.hi),b=Y(z.lo),m=(a+b)/2;g.strokeStyle='#e6e8eb';g.lineWidth=1;g.strokeRect(pw*.86,a-1,pw*.14-1,Math.max(3,b-a+2));if(free(m)){g.fillStyle='#e6e8eb';g.fillText(fp((z.lo+z.hi)/2),pw+6,m);used.push(m);}};
-  tag(M.up[0]);tag(M.dn[0]);
+  const tag=(z,rgb,up)=>{if(!z)return;const m=(Y(z.hi)+Y(z.lo))/2,h=Math.max(8,Y(z.lo)-Y(z.hi));
+    if(free(m)){g.fillStyle=`rgb(${rgb})`;g.fillRect(pw+2,m-8,72,16);g.fillStyle='#0b0e11';g.fillText(fp((z.lo+z.hi)/2),pw+6,m);used.push(m);}
+    const t=`${up?'Kolam atas':'Kolam bawah'} · ${HM_SZ[z.s]}`,w=g.measureText(t).width+12,y=up?Math.max(0,m-h/2-19):Math.min(ph-17,m+h/2+2);
+    g.fillStyle='rgba(11,14,17,.88)';g.fillRect(6,y,w,17);g.fillStyle=`rgb(${rgb})`;g.fillText(t,12,y+9);};
+  tag(M.up[0],RU,true);tag(M.dn[0],RD,false);
   g.fillStyle=C.txt;for(let i=0;i<=8;i++){const y=8+(ph-16)*i/8,p=Math.exp(M.y1-y/ph*(M.y1-M.y0));if(free(y))g.fillText(fp(p),pw+6,y);}
   g.setLineDash([4,3]);g.strokeStyle='#4aa3ff';g.beginPath();g.moveTo(0,yP);g.lineTo(pw,yP);g.stroke();g.setLineDash([]);
   g.fillStyle='#4aa3ff';g.fillRect(pw+2,yP-8,72,16);g.fillStyle='#0b0e11';g.fillText(fp(M.price),pw+6,yP);
@@ -509,7 +520,7 @@ function hmDraw(){
 function hmPanel(M){
   HMD=M;hmDraw();const el=$('#hmInfo');
   if(!M){el.textContent='Verdict jalan tanpa heatmap, atau isi kolam manual di form.';return;}
-  const L=(z,up)=>z?`<span class="${up?'b':'s'}">${up?'▲ Atas':'▼ Bawah'}</span> <b>${hmRng(z)}</b> · ${HM_SZ[z.s]} · ${up?'+':'−'}${nf(Math.abs((up?z.lo:z.hi)/M.price-1)*100,1)}%`:`${up?'▲ Atas':'▼ Bawah'}: tidak ada kolam jelas`;
+  const L=(z,up)=>z?`<span class="${up?'s':'b'}">${up?'▲ Atas':'▼ Bawah'}</span> <b>${hmRng(z)}</b> · ${HM_SZ[z.s]} · ${up?'+':'−'}${nf(Math.abs((up?z.lo:z.hi)/M.price-1)*100,1)}%`:`${up?'▲ Atas':'▼ Bawah'}: tidak ada kolam jelas`;
   el.innerHTML=`<span>${L(M.up[0],true)}</span><span>${L(M.dn[0],false)}</span>`+(M.iv===18e5&&M.jam<144?`<span style="color:var(--acc)">⚠️ data baru ${nf(M.jam/24,1)} hari, peta masih tipis</span>`:'');
 }
 // isian otomatis form: hanya dari peta 1 minggu
@@ -1285,15 +1296,37 @@ function lxPick(){
 const LX_FI=['lxQ','lxFH','lxFD','lxFT','lxFS','lxFN'];
 const lxEsc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 let lxEd=null;
+// catatan: di tabel 1 baris; hover = tooltip, klik = panel penuh + Ubah
+let lxPin=null;
+const lxBtn=id=>[...document.querySelectorAll('#lxTab .nb')].find(x=>x.dataset.note===id);
+function lxPop(){let p=kg('lxPop');if(!p){p=document.createElement('div');p.id='lxPop';p.hidden=true;document.body.appendChild(p);}return p;}
+function lxPopAt(id){const p=lxPop(),b=lxBtn(id);if(!b)return;p.hidden=false;const r=b.getBoundingClientRect(),h=p.offsetHeight,up=r.bottom+6+h>innerHeight&&r.top-6-h>60;
+  p.style.left=scrollX+Math.max(12,Math.min(r.left,document.documentElement.clientWidth-p.offsetWidth-12))+'px';p.style.top=scrollY+(up?r.top-6-h:r.bottom+6)+'px';}
+function lxPopHide(){lxPin=null;lxPop().hidden=true;}
+function lxNoteShow(id,pin){
+  if(lxEd)return;const o=LX.find(x=>x.id===id);if(!o||!o.note)return;const p=lxPop();lxPin=pin?id:null;p.className=pin?'':'tip';
+  p.innerHTML=`<div class="tx">${lxEsc(o.note)}</div>`+(pin?'<div class="ft"><button data-a="x">Tutup</button><button data-a="e">Ubah</button></div>':'');
+  if(pin)p.onclick=e=>{const a=e.target.dataset.a;if(a==='x')lxPopHide();else if(a==='e')lxNoteOpen(id);};
+  lxPopAt(id);
+}
 function lxNoteOpen(id){
-  if(lxEd)return;const td=[...document.querySelectorAll('#lxTab td.nt')].find(x=>x.dataset.nt===id),o=LX.find(x=>x.id===id);if(!td||!o)return;
-  lxEd=id;const a=document.createElement('textarea');a.rows=3;a.maxLength=1000;a.value=o.note;a.setAttribute('aria-label','Catatan '+lxNm(o.pair));a.placeholder='Kenapa masuk, apa yang kejadian…';
-  td.replaceChildren(a);a.focus();a.setSelectionRange(a.value.length,a.value.length);
-  let end=false;const fin=save=>{if(end)return;end=true;lxEd=null;const v=a.value.trim();if(save){lxLoad();const x=LX.find(y=>y.id===id);if(x&&x.note!==v){x.note=v;lxSave();}}lxRender();};
-  a.onblur=()=>fin(true);a.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();fin(false);}else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))fin(true);};
+  if(lxEd)return;const o=LX.find(x=>x.id===id);if(!o||!lxBtn(id))return;
+  const p=lxPop();lxPin=null;p.className='';p.onclick=null;
+  lxEd=id;const a=document.createElement('textarea');a.rows=4;a.maxLength=1000;a.value=o.note;a.setAttribute('aria-label','Catatan '+lxNm(o.pair));a.placeholder='Kenapa masuk, apa yang kejadian…';
+  const f=document.createElement('div');f.className='ft';f.textContent='Klik di luar = simpan · Esc = batal';
+  p.replaceChildren(a,f);lxPopAt(id);a.focus({preventScroll:true});a.setSelectionRange(a.value.length,a.value.length);
+  let end=false;const fin=save=>{if(end)return;end=true;lxEd=null;const v=a.value.trim();if(save){lxLoad();const x=LX.find(y=>y.id===id);if(x&&x.note!==v){x.note=v;lxSave();}}lxPopHide();lxRender();};
+  a.onblur=()=>fin(true);a.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fin(false);}else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))fin(true);};
+}
+function lxNoteInit(){
+  const t=kg('lxTab');
+  t.addEventListener('pointerover',e=>{const id=e.target.dataset.note;if(id&&e.pointerType==='mouse'&&!lxPin&&!lxEd)lxNoteShow(id,false);});
+  t.addEventListener('pointerout',e=>{if(e.target.dataset.note&&!lxPin&&!lxEd)lxPopHide();});
+  document.addEventListener('pointerdown',e=>{if(lxPin&&!lxPop().contains(e.target)&&!e.target.closest('.nb'))lxPopHide();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lxPin)lxPopHide();});
 }
 function lxRender(){
-  if(lxEd)return; // jangan timpa catatan yang lagi diketik
+  if(lxEd)return;if(!lxPin)lxPopHide(); // jangan timpa catatan yang lagi diketik
   const act=LX_FI.filter(i=>kg(i).value);LX_FI.forEach(i=>kg(i).classList.toggle('act',!!kg(i).value));kg('lxFx').hidden=!act.length;
   const a=lxPick(),done=a.filter(o=>o.r&&o.r.fin&&o.r.b!=null),win=done.filter(o=>o.r.am).length,sum=k=>done.reduce((s,o)=>s+o.r[k]-LX_FEE,0);
   const nof=a.filter(o=>o.r&&o.r.h==='Nggak keisi').length,run=a.filter(o=>!o.r||!o.r.fin).length;
@@ -1310,7 +1343,7 @@ function lxRender(){
     return `<tr><td class="tl">${lxTgl(o.t)} ${wib(o.t)}${lxWeekend(o.t)?' <span class="pill mid">weekend</span>':''}</td>
     <td class="tl"><b>${n}</b> <span class="${o.dir==='LONG'?'b':'s'}">${o.dir==='LONG'?'Long':'Short'}</span> <small>${o.mode==='swing'?'swing ':''}${o.label}${o.p?' '+o.p+'%':''}${o.src==='arsip'?' arsip':''}</small></td>
     <td class="tl"><span class="pill ${LX_CLS[r.h]||''}">${r.h}</span>${!f&&r.now!=null?' <small>sekarang</small> '+lxR(r.now):''}${er?` <small class="s">${er}</small>`:''}</td>
-    <td class="nt" data-nt="${o.id}"><button class="nb${o.note?'':' e'}" data-note="${o.id}" aria-label="${o.note?'Ubah':'Tambah'} catatan ${n}">${o.note?lxEsc(o.note):'+ catatan'}</button></td>
+    <td class="nt" data-nt="${o.id}"><button class="nb${o.note?'':' e'}" data-note="${o.id}" aria-label="${o.note?'Lihat':'Tambah'} catatan ${n}">${o.note?lxEsc(o.note):'+ catatan'}</button></td>
     <td>${f?lxR(r.b):'–'}</td><td>${f?lxR(r.a):'–'}</td><td>${f?lxR(r.c):'–'}</td>
     <td><input type="checkbox" data-in="${o.id}" ${o.masuk?'checked':''} aria-label="Gue masuk ${n}"></td>
     <td>${kx(o.entry)}</td><td>${kx(o.sl)}</td><td>${kx(o.aman)}</td><td>${kx(o.tp1)}</td>
@@ -1337,8 +1370,9 @@ function initLog(){
     try{const j=JSON.parse(await f.text());if(!Array.isArray(j))throw 0;lxLoad();const has=new Set(LX.map(x=>x.id)),add=j.map(lxClean).filter(x=>x&&!has.has(x.id));LX.push(...add);if(!lxSave())return;lxRender();lxSay(add.length+' verdict dipulihkan.','b');lxCheck();}
     catch(_){lxSay('File itu bukan backup log.','s');}};
   kg('lxTab').addEventListener('change',e=>{const id=e.target.dataset.in;if(!id)return;const v=e.target.checked;lxLoad();const o=LX.find(x=>x.id===id);if(o){o.masuk=v;lxSave();lxRender();}});
-  kg('lxTab').addEventListener('click',e=>{const nid=e.target.dataset.note;if(nid){lxNoteOpen(nid);return;}const id=e.target.dataset.del;if(!id)return;lxLoad();const o=LX.find(x=>x.id===id);if(!o)return;LX=LX.filter(x=>x!==o);lxSave();lxRender();
+  kg('lxTab').addEventListener('click',e=>{const nid=e.target.dataset.note;if(nid){const o=LX.find(x=>x.id===nid);if(lxPin===nid)lxPopHide();else if(o&&o.note)lxNoteShow(nid,true);else lxNoteOpen(nid);return;}const id=e.target.dataset.del;if(!id)return;lxLoad();const o=LX.find(x=>x.id===id);if(!o)return;LX=LX.filter(x=>x!==o);lxSave();lxRender();
     lxSay(lxNm(o.pair)+' dihapus.','n',()=>{lxLoad();LX.push(o);lxSave();lxRender();lxSay('Dikembalikan.');});});
+  lxNoteInit();
   setInterval(()=>{if(!kg('tabLog').hidden&&LX.some(o=>!o.r||!o.r.fin))lxCheck();},60000);
   if(new URLSearchParams(location.search).get('tab')==='log')showTab('log');
 }
