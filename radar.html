@@ -48,6 +48,7 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:10px;paddi
 <header>
   <div class="brand">Futures <b>Radar</b></div>
   <span class="seg" id="ses"><button data-k="auto" class="on">Jam ini</button><button data-k="asia">Asia</button><button data-k="eu">EU/US</button></span>
+  <span class="seg" id="topn"><button data-n="5" class="on">Top 5</button><button data-n="10">Top 10</button></span>
   <button class="pri" id="scan">Scan</button>
   <span id="status"></span>
   <div class="sp"></div>
@@ -83,7 +84,7 @@ const DEMO=/demo/.test(location.search);
 const API='https://fapi.binance.com';
 const TZ=7*3600e3;
 const SES={asia:{n:'Asia',lab:'Asia 09:00–15:00 WIB',h:[9,15]},eu:{n:'EU/US',lab:'EU/US 15:00–23:00 WIB',h:[15,23]}};
-let sesPick='auto',busy=false;
+let sesPick='auto',topN=5,busy=false;
 
 // ---------- util ----------
 const wib=ms=>new Date(ms+TZ).toISOString().slice(11,16);
@@ -177,9 +178,9 @@ function render(rows,now,stat){
     r.rel=r.allR?r.ses[sk]/r.allR:null;
     r.scWhy=`gerak ±${nf(r.ses[sk]*100,2)}%/jam di ${ses.n} · TP wajar ±${nf(r.ses[sk]*60,2)}% · volume 1J ${nf(r.vs,1)}x rata-rata`;
     r.scTags=[];if(r.rel!=null&&r.rel<0.7)r.scTags.push(['warn',`🌙 sepi ${nf(r.rel,1)}x normal · size ½`]);if(r.isNew)r.scTags.push(['new',`🆕 listing ${Math.max(1,Math.round(r.ageD))} hari · size ½`]);if(r.rem)r.scTags.push(['warn','🚧 naik ≥5x/7 hari']);else if(r.pump)r.scTags.push(['warn',`🧨 24J ${pc(r.chg,0)} · rawan squeeze`]);});
-  const scTop=[...sc].sort((x,y)=>y.scS-x.scS).slice(0,5);
+  const scTop=[...sc].sort((x,y)=>y.scS-x.scS).slice(0,topN);
   const sesState=sk==='now'?'dihitung dari data jam yang sama 7 hari terakhir (bukan tebakan jam dinding)':S.live?`sedang berjalan · sisa ${dur(endOf(sk,now)-now)}`:'dipilih manual, sesi tidak sedang berjalan';
-  $('#hScalp').textContent=`⚡ SCALP · Top 5 · ${sk==='now'?ses.lab:'Sesi '+ses.lab}`;
+  $('#hScalp').textContent=`⚡ SCALP · Top ${topN} · ${sk==='now'?ses.lab:'Sesi '+ses.lab}`;
   $('#nScalp').textContent=`${sk==='now'?'Jam ini':'Sesi '+ses.n}: ${sesState}. Tahan 15–60 menit (time-stop). Kolom "vs normal" = gerak di jendela ini dibanding rata-rata semua jam koin itu (<0,7x = sepi).`;
   $('#scalp').innerHTML=scTop.length?`<table><thead><tr><th>#</th><th>Pair</th><th>Skor</th><th>Gerak/jam</th><th>vs normal</th><th>Vol 1J</th><th>OI 4J</th><th>24J</th><th>Condong</th><th>Catatan</th></tr></thead><tbody>${scTop.map((r,i)=>`<tr><td>${i+1}</td><td class="pair"><a href="futures-desk.html?s=${r.s}&m=scalp" target="_blank">${r.s}</a></td><td><span class="score ${r.scS>=75?'hi':r.scS<50?'lo':''}">${r.scS}</span></td><td>±${nf(r.ses[sk]*100,2)}%</td><td class="${(r.rel??1)<0.7?'s':(r.rel??1)>=1.2?'b':'n'}">${r.rel==null?'–':nf(r.rel,1)+'x'}</td><td>${nf(r.vs,1)}x</td><td class="${(r.oi4??0)>=0?'b':'s'}">${pc(r.oi4)}</td><td class="${r.chg>=0?'b':'s'}">${pc(r.chg)}</td><td class="${r.scDir==='Long'?'b':r.scDir==='Short'?'s':'n'}">${r.scDir}</td><td class="why">${r.scTags.map(t=>`<span class="tag ${t[0]}">${esc(t[1])}</span>`).join('')}${esc(r.scWhy)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Tidak ada pair dengan data sesi cukup.</div>';
 
@@ -211,7 +212,7 @@ function render(rows,now,stat){
   L.push(`Scalp: ${ses.lab} · ${sesState}`);
   L.push(btcLine);
   L.push(`\n[SCALP] tahan 15–60 mnt · time-stop · Desk: futures-desk.html?s=PAIR&m=scalp`);
-  scTop.forEach((r,i)=>L.push(`${i+1}. ${r.s} · skor ${r.scS} · gerak ±${nf(r.ses[sk]*100,2)}%/jam (${ses.n}, 7 hari, ${r.rel==null?'–':nf(r.rel,1)+'x normal'}) · vol 1J ${nf(r.vs,1)}x · OI 4J ${pc(r.oi4)} · 24J ${pc(r.chg)} · condong ${r.scDir}${r.scTags.length?' · '+r.scTags.map(t=>t[1]).join(' · '):''}`));
+  scTop.forEach((r,i)=>{if(i===5)L.push('\n[SCALP CADANGAN] peringkat 6–10');L.push(`${i+1}. ${r.s} · skor ${r.scS} · gerak ±${nf(r.ses[sk]*100,2)}%/jam (${ses.n}, 7 hari, ${r.rel==null?'–':nf(r.rel,1)+'x normal'}) · vol 1J ${nf(r.vs,1)}x · OI 4J ${pc(r.oi4)} · 24J ${pc(r.chg)} · condong ${r.scDir}${r.scTags.length?' · '+r.scTags.map(t=>t[1]).join(' · '):''}`);});
   if(!scTop.length)L.push('(kosong)');
   L.push(`\n[SWING] 1D+4H searah · Desk: futures-desk.html?s=PAIR&m=swing`);
   swTop.forEach((r,i)=>L.push(`${i+1}. ${r.s} · SWING ${r.tf} (tahan ${r.hold}) · ${r.dir} · skor ${r.swS} · ${r.swWhy} · RSI4H ${nf(r.rsi4,0)} · OI 24J ${pc(r.oi24)} · funding ${r.f==null?'–':pc(r.f,3)}${r.swTags.length?' · '+r.swTags.map(t=>t[1]).join(' · '):''}`));
@@ -235,6 +236,8 @@ function mock(path){const u=new URL('https://x'+path),p=u.pathname,q=u.searchPar
 
 // ---------- UI ----------
 $('#ses').onclick=e=>{const k=e.target.dataset.k;if(!k)return;sesPick=k;[...$('#ses').children].forEach(b=>b.classList.toggle('on',b.dataset.k===k));if(window._last)render(..._last);};
+$('#topn').onclick=e=>{const n=+e.target.dataset.n;if(!n)return;setTop(n);if(window._last)render(..._last);};
+function setTop(n){topN=n;[...$('#topn').children].forEach(b=>b.classList.toggle('on',+b.dataset.n===n));}
 $('#scan').onclick=scan;
 $('#copy').onclick=async()=>{const t=$('#sum').textContent;try{await navigator.clipboard.writeText(t);}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();}$('#copy').textContent='Tersalin';setTimeout(()=>$('#copy').textContent='Copy',1500);};
 function tick(){const now=Date.now();$('#clock').innerHTML=`${wibFull(now)}<br>Jam ramai/sepi dinilai dari data`;}
@@ -242,6 +245,7 @@ setInterval(tick,1000);tick();
 // simpan hasil terakhir supaya ganti sesi tidak perlu scan ulang
 const _render=render;render=(...a)=>{window._last=a;_render(...a);};
 const qs=new URLSearchParams(location.search).get('ses');if(qs&&SES[qs]){sesPick=qs;[...$('#ses').children].forEach(b=>b.classList.toggle('on',b.dataset.k===qs));}
+if(new URLSearchParams(location.search).get('top')==='10')setTop(10);
 scan();
 </script>
 </body>
